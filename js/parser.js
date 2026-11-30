@@ -232,7 +232,7 @@
     if (!lib) throw new CISError('A biblioteca de leitura de Excel não foi carregada.');
     var wb;
     try {
-      wb = lib.read(data, { type: data instanceof ArrayBuffer ? 'array' : 'buffer', cellFormula: false, cellHTML: false });
+      wb = lib.read(data, { type: data instanceof ArrayBuffer ? 'array' : 'buffer', cellFormula: true, cellHTML: false });
     } catch (err) {
       throw new CISError('Não foi possível abrir o arquivo. Verifique se ele é uma planilha Excel (.xlsx) válida e não está protegida por senha.');
     }
@@ -256,6 +256,14 @@
         var pad = new Array(ref.s.c).fill('');
         return pad.concat(row);
       });
+    }
+    // Fórmulas que somam um intervalo na coluna M (ex.: =SUM(L111:L163)) são
+    // totais do critério colocados na linha de um aspecto, não notas obtidas.
+    for (var r = 0; r < rows.length; r++) {
+      var cell = sheet[lib.utils.encode_cell({ r: r, c: COL.M })];
+      if (cell && cell.f && /\$?[A-Z]{1,3}\$?\d+:\$?[A-Z]{1,3}\$?\d+/i.test(cell.f) && rows[r]) {
+        rows[r][COL.M] = '';
+      }
     }
     return parseRows(rows, fileName);
   }
