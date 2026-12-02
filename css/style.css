@@ -354,6 +354,7 @@ body.has-sidebar .footer { display: none; }
 .card-value { font-size: 1.8rem; font-weight: 700; letter-spacing: -.01em; font-variant-numeric: tabular-nums; margin-top: 4px; color: var(--text); }
 .card-value .of { font-size: 1rem; font-weight: 600; color: var(--text-muted); white-space: nowrap; }
 .card-sub { font-size: .84rem; color: var(--text-muted); }
+.card-value strong { white-space: nowrap; font-size: .9em; }
 .card-main { border-top: 4px solid var(--accent); }
 
 .panel {
@@ -409,6 +410,11 @@ body.has-sidebar .footer { display: none; }
   padding: 10px 16px; cursor: pointer; white-space: nowrap;
 }
 .subtab:hover { color: var(--text); }
+a.subtab { text-decoration: none; display: inline-flex; align-items: center; gap: 8px; }
+.section-title {
+  font-size: 1.15rem; margin: 32px 0 16px; padding-bottom: 8px; border-bottom: 1px solid var(--border);
+}
+.mod-links { margin: 16px 0 0; }
 .subtab[aria-selected="true"] { color: var(--brand); border-bottom-color: var(--accent); }
 
 /* ---------- Envio da CIS ---------- */

@@ -101,8 +101,12 @@
       }).join('') + '</ol>';
     }
 
+    var modLinks = '<p class="small muted mod-links">Acompanhar em detalhe: ' + modIds.map(S.modality).filter(Boolean).map(function (m) {
+      return '<a href="' + R.link('interlocutor/modalidade', { m: m.id }) + '">' + esc(S.modalityLabel(m)) + '</a>';
+    }).join(' · ') + '</p>';
+
     ctx.el.innerHTML = head + cards +
-      D.chartPanel('Aproveitamento por modalidade', 'mods', Math.max(150, byMod.length * 48 + 50), '', 'Gráfico do aproveitamento por modalidade da unidade') +
+      D.chartPanel('Aproveitamento por modalidade', 'mods', Math.max(150, byMod.length * 48 + 50), '', 'Gráfico do aproveitamento por modalidade da unidade', modLinks) +
       '<div class="panel-grid">' +
         '<article class="panel"><h3>Competidores em destaque</h3>' + compTable(top) + '</article>' +
         '<article class="panel"><h3>Competidores com mais dificuldade</h3>' + compTable(bottom) + '</article>' +
@@ -138,7 +142,8 @@
       return '<li class="mod-row"><div><strong>' + esc(S.modalityLabel(m)) + '</strong>' +
         (isMine ? '<span class="muted small">' + nEval + ' avaliador(es) · ' + nComp + ' competidor(es)</span>' : '') + '</div>' +
         (isMine
-          ? '<button type="button" class="btn btn-small btn-danger" data-del="' + m.id + '">Remover da unidade</button>'
+          ? '<span class="btn-row"><a class="btn btn-small" href="' + R.link('interlocutor/modalidade', { m: m.id }) + '">Acompanhar</a>' +
+            '<button type="button" class="btn btn-small btn-danger" data-del="' + m.id + '">Remover da unidade</button></span>'
           : '<button type="button" class="btn btn-small" data-add="' + m.id + '">Adicionar à unidade</button>') + '</li>';
     }
 
@@ -224,8 +229,203 @@
     });
   }
 
+  /* ---------- Acompanhamento por modalidade ---------- */
+
+  var MONTHS = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
+
+  function monthKey(iso) { return String(iso || '').slice(0, 7); }
+  function monthLabel(key) {
+    var p = key.split('-');
+    return MONTHS[+p[1] - 1] + '/' + p[0];
+  }
+  /** Lista contínua de meses entre o primeiro e o último (inclui meses sem provas). */
+  function monthRange(keys) {
+    if (!keys.length) return [];
+    var sorted = keys.slice().sort();
+    var y = +sorted[0].slice(0, 4), m = +sorted[0].slice(5, 7);
+    var last = sorted[sorted.length - 1];
+    var out = [];
+    while (true) {
+      var k = y + '-' + (m < 10 ? '0' : '') + m;
+      out.push(k);
+      if (k >= last || out.length > 60) break;
+      m += 1; if (m > 12) { m = 1; y += 1; }
+    }
+    return out;
+  }
+
+  function trendSpan(v) {
+    var cls = v === null || v === undefined ? '' : v > 0.05 ? 'trend-up' : v < -0.05 ? 'trend-down' : '';
+    return '<strong class="' + cls + '">' + D.fmtSigned(v) + '</strong>';
+  }
+
+  function tracking(ctx) {
+    var st = S.state;
+    var u = currentUnit();
+    var head = R.pageHeader('Acompanhamento por modalidade', 'Evolução, provas aplicadas e o que precisa melhorar em cada modalidade da ' + esc(u.name) + '.');
+    var mods = S.unitModalityIds(u.id).map(S.modality).filter(Boolean);
+    if (!mods.length) { ctx.el.innerHTML = head + noModalitiesState(); return; }
+    var mod = S.modality(ctx.params.m);
+    if (!mod || mods.indexOf(mod) < 0) mod = mods[0];
+
+    var tabs = '<div class="subtabs" role="tablist" aria-label="Modalidades da unidade">' + mods.map(function (m) {
+      var n = S.resultsWhere({ unitId: u.id, modalityId: m.id }).length;
+      return '<a role="tab" class="subtab" aria-selected="' + (m === mod) + '" href="' + R.link('interlocutor/modalidade', { m: m.id }) + '">' +
+        esc(S.modalityLabel(m)) + ' <span class="count">' + n + '</span></a>';
+    }).join('') + '</div>';
+
+    var comps = st.competitors.filter(function (c) { return c.unitId === u.id && c.modalityId === mod.id; });
+    var evs = st.evaluators.filter(function (e) { return e.unitId === u.id && e.modalityIds.indexOf(mod.id) >= 0; });
+    var results = S.resultsWhere({ unitId: u.id, modalityId: mod.id });
+    var examIds = [];
+    results.forEach(function (r) { if (examIds.indexOf(r.examId) < 0) examIds.push(r.examId); });
+    var exams = S.sortExams(examIds.map(S.exam).filter(Boolean));
+    var avg = S.mean(results.map(function (r) { return r.summary.pct; }));
+    var evolutions = comps.map(function (c) { return S.competitorEvolution(c.id); }).filter(function (v) { return v !== null; });
+    var evoAvg = S.mean(evolutions);
+
+    var cards = '<section class="cards">' +
+      D.card('Competidores', D.fmtInt(comps.length)) +
+      D.card('Avaliadores', D.fmtInt(evs.length), evs.map(function (e) { return esc(e.name); }).join(', ') || 'nenhum vinculado') +
+      D.card('Provas aplicadas', D.fmtInt(exams.length), D.fmtInt(results.length) + ' CIS enviadas') +
+      D.card('Aproveitamento médio', D.fmtPct(avg, 1), avg === null ? 'sem avaliações' : D.performanceBand(avg), 'card-main') +
+      D.card('Evolução média', trendSpan(evoAvg), evolutions.length ? 'de ' + evolutions.length + ' competidor(es) com 2+ provas' : 'precisa de 2+ provas por competidor') +
+      '</section>';
+
+    if (!results.length) {
+      ctx.el.innerHTML = head + tabs + cards + D.emptyState({
+        title: 'Nenhuma avaliação nesta modalidade ainda',
+        text: evs.length
+          ? 'Quando ' + evs.map(function (e) { return e.name; }).join(', ') + ' enviar a primeira CIS, o acompanhamento aparece aqui: provas por mês, evolução e o que precisa melhorar.'
+          : 'Vincule um avaliador a esta modalidade para que ele cadastre os competidores e envie as CIS.',
+        action: evs.length ? null : { label: 'Vincular avaliador', href: R.link('interlocutor/avaliadores') }
+      });
+      return;
+    }
+
+    // Provas e avaliações por mês
+    var months = monthRange(exams.map(function (e) { return monthKey(e.date); }));
+    var examsPerMonth = months.map(function (k) { return exams.filter(function (e) { return monthKey(e.date) === k; }).length; });
+    var cisPerMonth = months.map(function (k) {
+      return results.filter(function (r) { return monthKey(S.exam(r.examId).date) === k; }).length;
+    });
+
+    // Evolução: média por data de prova
+    var dates = [];
+    exams.forEach(function (e) { if (dates.indexOf(e.date) < 0) dates.push(e.date); });
+    var avgByDate = dates.map(function (d) {
+      return S.mean(results.filter(function (r) { return S.exam(r.examId).date === d; }).map(function (r) { return r.summary.pct; }));
+    });
+    var compRows = comps.map(function (c) {
+      var rs = S.resultsOf(c.id);
+      return { c: c, n: rs.length, first: rs[0], last: rs[rs.length - 1], evo: S.competitorEvolution(c.id) };
+    }).sort(function (a, b) {
+      if (a.evo === null && b.evo === null) return (b.last ? b.last.summary.pct : -1) - (a.last ? a.last.summary.pct : -1);
+      if (a.evo === null) return 1;
+      if (b.evo === null) return -1;
+      return b.evo - a.evo;
+    });
+
+    // O que foi feito: provas aplicadas
+    var doneRows = exams.slice().reverse().map(function (e) {
+      var rs = results.filter(function (r) { return r.examId === e.id; });
+      return '<tr><td>' + D.fmtDate(e.date) + '</td><th scope="row">' + esc(e.name) + '</th><td>' + esc(e.module || '—') + '</td>' +
+        '<td class="num">' + rs.length + ' de ' + comps.length + '</td><td class="num"><strong>' + D.fmtPct(S.mean(rs.map(function (r) { return r.summary.pct; })), 1) + '</strong></td></tr>';
+    }).join('');
+
+    // O que precisa melhorar
+    function aggregate(kind) {
+      var acc = {};
+      results.forEach(function (r) {
+        r.summary[kind].forEach(function (d) {
+          var a = acc[d.id] = acc[d.id] || { label: d.label, values: [] };
+          a.values.push(d.pct);
+        });
+      });
+      return Object.keys(acc).map(function (k) { return { label: acc[k].label, pct: S.mean(acc[k].values) }; })
+        .sort(function (a, b) { return a.pct - b.pct; });
+    }
+    var crit = aggregate('criteria');
+    var secs = aggregate('sections');
+    var strengths = crit.concat(secs).filter(function (x) { return x.pct > 85; }).sort(function (a, b) { return b.pct - a.pct; });
+
+    // Aspectos que mais perderam pontos, somando todas as CIS enviadas
+    var lostAcc = {};
+    var withData = results.filter(function (r) { return r.data; });
+    withData.forEach(function (r) {
+      r.data.aspects.forEach(function (a) {
+        if (a.mark === null || !(a.lost > 1e-6)) return;
+        var key = a.subId + '|' + a.description;
+        var x = lostAcc[key] = lostAcc[key] || { sub: a.subId, desc: a.description, type: a.type, lost: 0, times: 0 };
+        x.lost += a.lost;
+        x.times += 1;
+      });
+    });
+    var topLost = Object.keys(lostAcc).map(function (k) { return lostAcc[k]; })
+      .sort(function (a, b) { return b.lost - a.lost || b.times - a.times; }).slice(0, 8);
+
+    function weakList(list) {
+      return '<ol class="weak-list">' + list.map(function (w) {
+        return '<li><span>' + esc(w.label) + '</span><span class="meter" aria-hidden="true"><span style="width:' + Math.max(2, w.pct) + '%"></span></span><strong>' + D.fmtPct(w.pct, 1) + '</strong></li>';
+      }).join('') + '</ol>';
+    }
+
+    ctx.el.innerHTML = head + tabs + cards +
+      '<h2 class="section-title">Provas no período</h2>' +
+      '<div class="panel-grid">' +
+        D.chartPanel('Provas e avaliações por mês', 'months', 280, '', 'Gráfico da quantidade de provas aplicadas e de CIS enviadas por mês') +
+        '<article class="panel"><h3>O que foi feito</h3><div class="table-wrap"><table class="data-table"><thead><tr>' +
+          '<th scope="col">Data</th><th scope="col">Prova</th><th scope="col">Módulo</th><th scope="col" class="num">Avaliados</th><th scope="col" class="num">Média</th>' +
+          '</tr></thead><tbody>' + doneRows + '</tbody></table></div></article>' +
+      '</div>' +
+      '<h2 class="section-title">Evolução</h2>' +
+      (dates.length > 1
+        ? D.chartPanel('Aproveitamento médio por data de prova', 'evo', 300, '', 'Gráfico de linha do aproveitamento médio da modalidade por data de prova')
+        : '<div class="notice" role="status">A linha de evolução aparece a partir da segunda prova aplicada nesta modalidade.</div>') +
+      '<section class="panel"><h3>Evolução de cada competidor</h3><div class="table-wrap"><table class="data-table"><thead><tr>' +
+        '<th scope="col">Competidor</th><th scope="col">Avaliador</th><th scope="col" class="num">Provas</th><th scope="col" class="num">Primeira</th><th scope="col" class="num">Última</th><th scope="col" class="num">Evolução</th>' +
+        '</tr></thead><tbody>' + compRows.map(function (x) {
+          var ev = S.evaluator(x.c.evaluatorId);
+          return '<tr><th scope="row">' + esc(x.c.name) + '</th><td>' + esc(ev ? ev.name : '—') + '</td><td class="num">' + x.n + '</td>' +
+            '<td class="num">' + (x.first ? D.fmtPct(x.first.summary.pct, 1) : '—') + '</td><td class="num">' + (x.last ? D.fmtPct(x.last.summary.pct, 1) : '—') + '</td>' +
+            '<td class="num">' + (x.n > 1 ? trendSpan(x.evo) : '<span class="muted">1 prova</span>') + '</td></tr>';
+        }).join('') + '</tbody></table></div></section>' +
+      '<h2 class="section-title">O que precisa melhorar</h2>' +
+      '<div class="panel-grid">' +
+        '<article class="panel"><h3>Critérios mais fracos</h3>' + weakList(crit.slice(0, 4)) + '</article>' +
+        '<article class="panel"><h3>Seções WSOS mais fracas</h3>' + weakList(secs.slice(0, 4)) + '</article>' +
+      '</div>' +
+      '<section class="panel"><h3>Aspectos que mais perderam pontos</h3>' +
+        (topLost.length
+          ? '<p class="muted small">Soma dos pontos perdidos em todas as CIS enviadas nesta modalidade (' + withData.length + ').</p>' +
+            '<div class="table-wrap"><table class="data-table"><thead><tr><th scope="col">Subcritério</th><th scope="col">Aspecto</th>' +
+            '<th scope="col" class="num">Avaliações com perda</th><th scope="col" class="num">Pontos perdidos</th></tr></thead><tbody>' +
+            topLost.map(function (x) {
+              return '<tr><td>' + esc(x.sub || '—') + '</td><td class="desc">' + esc(x.desc) + ' <span class="muted small">(' + (x.type === 'M' ? 'medição' : 'julgamento') + ')</span></td>' +
+                '<td class="num">' + x.times + ' de ' + withData.length + '</td><td class="num"><strong class="trend-down">−' + D.fmt(x.lost) + '</strong></td></tr>';
+            }).join('') + '</tbody></table></div>'
+          : '<p class="muted">Nenhum aspecto com perda de pontos nas CIS enviadas.</p>') +
+      '</section>' +
+      '<section class="panel"><h3>Pontos fortes</h3>' +
+        (strengths.length
+          ? '<ul class="chips">' + strengths.map(function (s) { return '<li>' + esc(s.label) + ' · <strong>' + D.fmtPct(s.pct, 1) + '</strong></li>'; }).join('') + '</ul>'
+          : '<p class="muted">Nenhum critério ou seção WSOS acima de 85% de aproveitamento médio.</p>') +
+      '</section>';
+
+    ctx.charts.push(D.countChart(ctx.el.querySelector('[data-chart="months"]'), months.map(monthLabel), [
+      { label: 'Provas aplicadas', values: examsPerMonth, colorVar: '--series-1' },
+      { label: 'CIS enviadas', values: cisPerMonth, colorVar: '--series-2' }
+    ]));
+    if (dates.length > 1) {
+      ctx.charts.push(D.lineChart(ctx.el.querySelector('[data-chart="evo"]'), dates.map(D.fmtDate), [
+        { label: S.modalityLabel(mod), colorVar: '--accent', values: avgByDate }
+      ]));
+    }
+  }
+
   R.register('interlocutor', [
     { path: 'painel', label: 'Painel da unidade', icon: 'overview', render: panel },
+    { path: 'modalidade', label: 'Acompanhamento por modalidade', icon: 'trend', render: tracking },
     { path: 'modalidades', label: 'Modalidades da unidade', icon: 'list', render: unitModalities },
     { path: 'avaliadores', label: 'Avaliadores', icon: 'people', render: evaluators }
   ]);

@@ -380,6 +380,81 @@
     });
   }
 
+  // Escreve a quantidade (número inteiro) acima de cada barra
+  var countLabels = {
+    id: 'countLabels',
+    afterDatasetsDraw: function (chart) {
+      var ctx = chart.ctx;
+      ctx.save();
+      ctx.font = '600 12px ' + (cssVar('--font') || 'sans-serif');
+      ctx.fillStyle = cssVar('--text');
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'bottom';
+      chart.data.datasets.forEach(function (ds, di) {
+        var meta = chart.getDatasetMeta(di);
+        if (meta.hidden) return;
+        meta.data.forEach(function (el, i) {
+          var v = ds.data[i];
+          if (v) ctx.fillText(fmtInt(v), el.x, el.y - 4);
+        });
+      });
+      ctx.restore();
+    }
+  };
+
+  /**
+   * Barras de quantidades (ex.: provas por mês).
+   * labels: rótulos do eixo X; series: [{label, values: [n], colorVar}]
+   */
+  function countChart(canvas, labels, series) {
+    var grid = cssVar('--grid');
+    var muted = cssVar('--text-muted');
+    var max = 0;
+    series.forEach(function (s) { s.values.forEach(function (v) { if (v > max) max = v; }); });
+    return new Chart(canvas, {
+      type: 'bar',
+      data: {
+        labels: labels,
+        datasets: series.map(function (s) {
+          return {
+            label: s.label,
+            data: s.values,
+            backgroundColor: cssVar(s.colorVar),
+            colorVar: s.colorVar,
+            borderColor: cssVar('--surface'),
+            borderColorVar: '--surface',
+            borderWidth: { left: 1, right: 1 },
+            borderRadius: 4,
+            borderSkipped: 'start',
+            maxBarThickness: 36,
+            categoryPercentage: 0.7,
+            barPercentage: 0.9
+          };
+        })
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        devicePixelRatio: Math.max(2, window.devicePixelRatio || 1),
+        animation: { duration: 300 },
+        layout: { padding: { top: 22 } },
+        scales: {
+          x: { grid: { display: false }, border: { color: grid }, ticks: { color: muted } },
+          y: {
+            beginAtZero: true, suggestedMax: Math.max(3, max + 1),
+            grid: { color: grid, drawTicks: false }, border: { display: false },
+            ticks: { color: muted, padding: 6, precision: 0, stepSize: 1 }
+          }
+        },
+        plugins: {
+          legend: series.length > 1 ? legendOptions() : { display: false },
+          tooltip: Object.assign(tooltipBase(), { displayColors: series.length > 1 })
+        }
+      },
+      plugins: [countLabels]
+    });
+  }
+
   /** Reaplica as cores do tema atual (claro, escuro ou impressão) aos gráficos. */
   function restyleCharts(charts) {
     var grid = cssVar('--grid');
@@ -816,6 +891,7 @@
     barChart: barChart,
     groupedBarChart: groupedBarChart,
     lineChart: lineChart,
+    countChart: countChart,
     restyleCharts: restyleCharts,
     card: card,
     chartPanel: chartPanel,
