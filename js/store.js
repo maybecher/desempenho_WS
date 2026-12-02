@@ -15,7 +15,7 @@
     competitors: [],      // { id, name, unitId, modalityId, evaluatorId, demo }
     exams: [],            // { id, name, module, date (AAAA-MM-DD), modalityId, demo }
     results: [],          // { id, competitorId, examId, summary, data, stats, fileName, uploadedAt, demo }
-    demoLoaded: false
+    baseLoaded: false
   };
 
   var session = { profile: null, unitId: null, evaluatorId: null, theme: 'light' };
@@ -259,120 +259,31 @@
 
   function clearProfile() { session.profile = null; session.unitId = null; session.evaluatorId = null; }
 
-  /* ---------- Demonstração ---------- */
+  /* ---------- Dados iniciais ---------- */
 
-  // Gerador pseudoaleatório determinístico (os exemplos são sempre iguais)
-  function rng(seed) {
-    var s = seed;
-    return function () {
-      s = (s * 1664525 + 1013904223) % 4294967296;
-      return s / 4294967296;
-    };
-  }
-
-  function clamp(v, lo, hi) { return Math.max(lo, Math.min(hi, v)); }
-
-  var WSOS_NAMES = [
-    'Organização e gestão do trabalho',
-    'Comunicação e habilidades interpessoais',
-    'Prática sustentável',
-    'Planejamento inicial, design e estrutura de teste',
-    'Planejamento de arquitetura de sistemas',
-    'Implementação e desenvolvimento de produto',
-    'Testes finais do produto, solução de problemas e otimização'
-  ];
-
-  function loadDemo() {
-    if (state.demoLoaded) return;
-    var r = rng(20261202);
-    var tag = ' (exemplo)';
-
-    var units = [
-      { name: 'SENAI Centro' + tag, city: 'São Paulo' },
-      { name: 'SENAI Norte' + tag, city: 'Campinas' },
-      { name: 'SENAI Litoral' + tag, city: 'Santos' }
-    ].map(function (u) {
-      var x = { id: newId('u'), name: u.name, city: u.city, demo: true };
-      state.units.push(x);
-      state.unitModalities[x.id] = [];
-      return x;
-    });
-
+  /**
+   * Estrutura inicial da versão de teste: a unidade SENAI Roberto Simonsen,
+   * o catálogo de modalidades e a avaliadora Caroline Falcão.
+   * Não cria competidores, provas nem avaliações: a primeira é feita por quem usa.
+   */
+  function loadBaseData() {
+    if (state.baseLoaded) return;
+    var unit = { id: newId('u'), name: 'SENAI Roberto Simonsen', city: 'São Paulo', demo: true };
+    state.units.push(unit);
     var mods = [
-      { code: '08', name: 'Desenvolvimento de Aplicativos Móveis' + tag, criteria: ['Design', 'Funcionalidades', 'Implementações', 'Testes'], weights: [30, 30, 20, 20] },
-      { code: '17', name: 'Desenvolvimento Web' + tag, criteria: ['Front-end', 'Back-end', 'Integração', 'Qualidade'], weights: [30, 30, 25, 15] }
+      { code: '08', name: 'Desenvolvimento de Aplicativos Móveis' },
+      { code: '17', name: 'Desenvolvimento Web' }
     ].map(function (m) {
       var x = { id: newId('m'), code: m.code, name: m.name, demo: true };
-      x._criteria = m.criteria;
-      x._weights = m.weights;
       state.modalities.push(x);
       return x;
     });
-
-    // Unidades oferecem: Centro (08 e 17), Norte (08), Litoral (08 e 17)
-    var offers = [[0, 1], [0], [0, 1]];
-    var firstNames = ['Ana', 'Bruno', 'Carla', 'Diego', 'Elisa', 'Fábio', 'Gabriela', 'Heitor', 'Isabela', 'João', 'Larissa', 'Marcos', 'Natália', 'Otávio', 'Paula', 'Rafael', 'Sofia', 'Tiago'];
-    var lastNames = ['Almeida', 'Barbosa', 'Costa', 'Dias', 'Ferreira', 'Gomes', 'Lima', 'Martins', 'Nunes', 'Oliveira', 'Pereira', 'Rocha'];
-    var evalNames = ['Prof. Renata Souza', 'Prof. Carlos Mendes', 'Prof. Juliana Prado', 'Prof. André Lopes', 'Prof. Marina Teixeira'];
-    var nameIdx = 0, evalIdx = 0;
-
-    // Provas por modalidade em datas diferentes
-    var examPlan = [
-      { name: 'Simulado 1', module: 'A1', date: '2026-08-14' },
-      { name: 'Simulado 2', module: 'B1', date: '2026-09-25' },
-      { name: 'Seletiva estadual', module: 'C1', date: '2026-11-06' }
-    ];
-    var examsByMod = {};
-    mods.forEach(function (m) {
-      examsByMod[m.id] = examPlan.map(function (p) {
-        var e = { id: newId('p'), name: p.name + tag, module: p.module, date: p.date, modalityId: m.id, demo: true };
-        state.exams.push(e);
-        return e;
-      });
+    state.unitModalities[unit.id] = mods.map(function (m) { return m.id; });
+    state.evaluators.push({
+      id: newId('a'), name: 'Caroline Falcão', unitId: unit.id,
+      modalityIds: mods.map(function (m) { return m.id; }), demo: true
     });
-
-    // Perfil de cada unidade: nível inicial e ritmo de melhora
-    var unitProfile = [{ base: 62, gain: 7 }, { base: 55, gain: 10 }, { base: 68, gain: 3 }];
-
-    units.forEach(function (u, ui) {
-      offers[ui].forEach(function (mi) {
-        var m = mods[mi];
-        state.unitModalities[u.id].push(m.id);
-        var ev = { id: newId('a'), name: evalNames[evalIdx++ % evalNames.length] + tag, unitId: u.id, modalityIds: [m.id], demo: true };
-        state.evaluators.push(ev);
-        var nComp = 2 + (ui + mi) % 2;
-        for (var k = 0; k < nComp; k++) {
-          var nm = firstNames[nameIdx % firstNames.length] + ' ' + lastNames[(nameIdx * 5) % lastNames.length] + tag;
-          nameIdx++;
-          var c = { id: newId('c'), name: nm, unitId: u.id, modalityId: m.id, evaluatorId: ev.id, demo: true };
-          state.competitors.push(c);
-          var level = unitProfile[ui].base + (r() - 0.5) * 16;
-          var critBias = m._criteria.map(function () { return (r() - 0.5) * 18; });
-          var secBias = WSOS_NAMES.map(function () { return (r() - 0.5) * 20; });
-          examsByMod[m.id].forEach(function (exam, ei) {
-            // O competidor mais novo não fez a primeira prova
-            if (k === nComp - 1 && ei === 0 && ui === 1) return;
-            var lvl = level + unitProfile[ui].gain * ei + (r() - 0.5) * 6;
-            var criteria = m._criteria.map(function (name, ci) {
-              var id = String.fromCharCode(65 + ci);
-              return { id: id, label: id + ' – ' + name, pct: clamp(lvl + critBias[ci] + (r() - 0.5) * 8, 15, 100) };
-            });
-            var sections = WSOS_NAMES.map(function (name, si) {
-              return { id: String(si + 1), label: (si + 1) + '. ' + name, pct: clamp(lvl + secBias[si] + (r() - 0.5) * 8, 10, 100) };
-            });
-            var pct = criteria.reduce(function (s, cr, ci) { return s + cr.pct * m._weights[ci]; }, 0) / 100;
-            state.results.push({
-              id: newId('r'), competitorId: c.id, examId: exam.id,
-              summary: { pct: pct, obtained: pct, max: 100, criteria: criteria, sections: sections },
-              data: null, stats: null, fileName: '', uploadedAt: null, demo: true
-            });
-          });
-        }
-      });
-    });
-
-    mods.forEach(function (m) { delete m._criteria; delete m._weights; });
-    state.demoLoaded = true;
+    state.baseLoaded = true;
     emit();
   }
 
@@ -413,6 +324,6 @@
     competitorAverage: competitorAverage,
     setProfile: setProfile,
     clearProfile: clearProfile,
-    loadDemo: loadDemo
+    loadBaseData: loadBaseData
   };
 })(typeof self !== 'undefined' ? self : this);

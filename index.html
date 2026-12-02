@@ -35,7 +35,7 @@
   <div class="layout">
     <aside class="sidebar" id="sidebar" hidden>
       <nav id="nav" aria-label="Menu do perfil"></nav>
-      <p class="sidebar-note">Versão de demonstração: sem login e sem dados salvos.</p>
+      <p class="sidebar-note"><strong>Versão de teste:</strong> sem login e sem dados salvos.</p>
     </aside>
     <div class="scrim" id="scrim" aria-hidden="true"></div>
     <main class="main" id="main" tabindex="-1"></main>
@@ -55,6 +55,6 @@
   <script src="js/views/coordenador.js"></script>
   <script src="js/views/interlocutor.js"></script>
   <script src="js/views/avaliador.js"></script>
-  <script>Router.start();</script>
+  <script>Store.loadBaseData(); Router.start();</script>
 </body>
 </html>

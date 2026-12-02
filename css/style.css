@@ -289,6 +289,19 @@ body.has-sidebar .footer { display: none; }
 .entry-logo { width: 180px; height: auto; flex-shrink: 0; background: var(--logo-chip); border-radius: 12px; padding: 6px; }
 .entry-hero h1 { font-size: 2rem; margin-bottom: 6px; }
 .lead { font-size: 1.08rem; color: var(--text-muted); margin: 0; max-width: 640px; }
+.test-banner {
+  display: flex; align-items: flex-start; gap: 16px;
+  padding: 16px 20px; margin-bottom: 28px;
+  background: var(--warn-bg); border: 1px solid var(--warn-border); border-left: 6px solid var(--warn-border);
+  border-radius: var(--radius); color: var(--warn-text);
+}
+.test-banner p { margin: 0; }
+.test-title { font-weight: 700; font-size: 1.05rem; margin-bottom: 2px !important; }
+.test-badge {
+  flex-shrink: 0; font-size: .78rem; font-weight: 700; letter-spacing: .06em; text-transform: uppercase;
+  padding: 4px 10px; border-radius: 999px; background: var(--warn-text); color: var(--warn-bg); margin-top: 2px;
+}
+@media (max-width: 640px) { .test-banner { flex-direction: column; gap: 8px; } }
 .demo-note {
   display: inline-block; font-size: .84rem; color: var(--text-muted);
   border: 1px solid var(--border); border-radius: 999px; padding: 4px 12px; margin: 4px 0 28px;
@@ -321,7 +334,10 @@ body.has-sidebar .footer { display: none; }
 .demo-box, .privacy {
   padding: 20px 24px; border-radius: var(--radius); background: var(--surface); border: 1px solid var(--border);
 }
-.demo-box p { color: var(--text-muted); }
+.demo-box h2 { font-size: 1rem; margin-bottom: 6px; }
+.demo-box p { color: var(--text-muted); margin-bottom: 6px; }
+.steps { margin: 0; padding-left: 20px; color: var(--text-muted); }
+.steps li { margin: 3px 0; }
 .privacy { display: flex; gap: 14px; align-items: flex-start; border-left: 4px solid var(--accent); }
 .privacy svg { width: 28px; height: 28px; color: var(--brand); flex-shrink: 0; margin-top: 2px; }
 .privacy h2 { font-size: 1rem; margin-bottom: 4px; }

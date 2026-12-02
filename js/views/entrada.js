@@ -25,18 +25,14 @@
 
   var chosen = null; // perfil aguardando seleção de unidade/avaliador
 
-  function demoButton() {
-    return S.state.demoLoaded ? '' : '<button type="button" class="btn btn-primary" data-demo>Carregar dados de demonstração</button>';
-  }
-
   function pickerHtml() {
     if (chosen === 'interlocutor') {
       var units = S.sortByName(S.state.units);
       if (!units.length) {
         return D.emptyState({
           title: 'Nenhuma unidade cadastrada',
-          text: 'Carregue os dados de demonstração ou entre como Coordenador para cadastrar as unidades.',
-          actionHtml: demoButton() + '<button type="button" class="btn btn-ghost" data-profile="coordenador">Entrar como Coordenador</button>'
+          text: 'Entre como Coordenador para cadastrar as unidades.',
+          actionHtml: '<button type="button" class="btn btn-primary" data-profile="coordenador">Entrar como Coordenador</button>'
         });
       }
       return '<form class="picker" data-pick="interlocutor">' +
@@ -51,8 +47,8 @@
       if (!evs.length) {
         return D.emptyState({
           title: 'Nenhum avaliador cadastrado',
-          text: 'Os avaliadores são cadastrados pelo Interlocutor da unidade. Carregue os dados de demonstração ou entre como Interlocutor para cadastrar.',
-          actionHtml: demoButton() + '<button type="button" class="btn btn-ghost" data-profile="interlocutor">Entrar como Interlocutor</button>'
+          text: 'Os avaliadores são cadastrados pelo Interlocutor da unidade. Entre como Interlocutor para cadastrar.',
+          actionHtml: '<button type="button" class="btn btn-primary" data-profile="interlocutor">Entrar como Interlocutor</button>'
         });
       }
       var groups = S.sortByName(S.state.units).map(function (u) {
@@ -73,15 +69,20 @@
 
   function render(ctx) {
     var st = S.state;
-    var hasData = st.units.length || st.modalities.length;
+    var results = st.results.length;
     ctx.el.innerHTML =
       '<section class="entry">' +
+        '<div class="test-banner" role="note">' +
+          '<span class="test-badge">Versão de teste</span>' +
+          '<div><p class="test-title">Esta é apenas uma versão de teste da plataforma.</p>' +
+          '<p>Ela já traz a unidade SENAI Roberto Simonsen e a avaliadora Caroline Falcão, mas nenhuma avaliação cadastrada. ' +
+          'Não há login e nada fica salvo: ao recarregar a página, tudo volta ao início. O próximo passo é evoluir esta plataforma.</p></div>' +
+        '</div>' +
         '<div class="entry-hero">' +
           '<img class="entry-logo" src="img/logo-worldskills.png" alt="WorldSkills" width="220" height="133">' +
           '<div><h1>Desempenho WS</h1>' +
           '<p class="lead">Acompanhe o desempenho dos competidores a partir das planilhas de correção CIS. Escolha o seu perfil para começar.</p></div>' +
         '</div>' +
-        '<p class="demo-note" role="note">Versão de demonstração: sem login e sem dados salvos.</p>' +
         '<div class="profile-cards" role="list">' +
           PROFILE_CARDS.map(function (p) {
             return '<button type="button" role="listitem" class="profile-card' + (chosen === p.id ? ' selected' : '') + '" data-profile="' + p.id + '">' +
@@ -94,10 +95,14 @@
         '<div class="picker-area" aria-live="polite">' + pickerHtml() + '</div>' +
         '<div class="entry-bottom">' +
           '<div class="demo-box">' +
-            (st.demoLoaded
-              ? '<p><strong>Dados de demonstração carregados.</strong> Todos os itens de exemplo estão marcados com “(exemplo)”.</p>'
-              : '<p>' + (hasData ? 'Quer ver os painéis com mais conteúdo?' : 'Ainda não há dados nesta sessão.') + ' Carregue unidades, modalidades, avaliadores, competidores e resultados fictícios.</p>' +
-                '<button type="button" class="btn btn-ghost" data-demo>Carregar dados de demonstração</button>') +
+            '<h2>' + (results ? 'Avaliações nesta sessão: ' + results : 'Nenhuma avaliação cadastrada') + '</h2>' +
+            (results
+              ? '<p>Os resultados enviados aparecem nos painéis do Avaliador, do Interlocutor e do Coordenador.</p>'
+              : '<p>Para criar a primeira avaliação:</p><ol class="steps">' +
+                  '<li>Escolha <strong>Avaliador</strong> e selecione <strong>Caroline Falcão</strong>.</li>' +
+                  '<li>Em <strong>Competidores</strong>, cadastre o competidor.</li>' +
+                  '<li>Em <strong>Provas</strong>, cadastre a prova e envie a CIS (.xlsx).</li>' +
+                '</ol>') +
           '</div>' +
           '<div class="privacy">' +
             '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l7 3v5c0 4.5-3 8.3-7 10-4-1.7-7-5.5-7-10V6l7-3z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M9 12l2 2 4-4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>' +
@@ -139,10 +144,6 @@
       });
       form.querySelector('[data-cancel]').addEventListener('click', function () { chosen = null; render(ctx); });
     }
-
-    ctx.el.querySelectorAll('[data-demo]').forEach(function (btn) {
-      btn.addEventListener('click', function () { S.loadDemo(); });
-    });
   }
 
   R.setEntry(render);

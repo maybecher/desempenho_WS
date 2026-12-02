@@ -28,7 +28,7 @@
   function noUnitsState() {
     return D.emptyState({
       title: 'Nenhuma escola cadastrada',
-      text: 'Cadastre as unidades do SENAI para acompanhar o desempenho de cada uma, ou carregue os dados de demonstração na tela de entrada.',
+      text: 'Cadastre as unidades do SENAI para acompanhar o desempenho de cada uma.',
       action: { label: 'Cadastrar escola', href: R.link('coordenador/escolas') }
     });
   }
