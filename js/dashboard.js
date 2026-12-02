@@ -1,5 +1,5 @@
 /*
- * Cálculo de indicadores e montagem do dashboard de desempenho.
+ * Indicadores, gráficos e blocos visuais reaproveitados pelas páginas.
  * Depende de Chart.js (global "Chart").
  */
 (function (root) {
@@ -17,7 +17,20 @@
     if (n === null || n === undefined || isNaN(n)) return '—';
     return (decimals === 1 ? nf1 : nf2).format(n) + '%';
   }
+  function fmtSigned(n) {
+    if (n === null || n === undefined || isNaN(n)) return '—';
+    return (n > 0 ? '+' : n < 0 ? '−' : '') + nf1.format(Math.abs(n)) + ' p.p.';
+  }
   function fmtInt(n) { return new Intl.NumberFormat('pt-BR').format(n); }
+  function fmtDate(iso) {
+    if (!iso) return '—';
+    var p = String(iso).split('-');
+    return p.length === 3 ? p[2] + '/' + p[1] + '/' + p[0] : iso;
+  }
+  function fmtDateTime(d) {
+    if (!d) return '—';
+    return d.toLocaleDateString('pt-BR') + ' ' + d.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+  }
 
   function esc(s) {
     return String(s === null || s === undefined ? '' : s)
@@ -28,6 +41,13 @@
   function cssVar(name) {
     return getComputedStyle(document.documentElement).getPropertyValue(name).trim();
   }
+
+  function truncate(s, n) {
+    s = String(s || '');
+    return s.length > n ? s.slice(0, n - 1) + '…' : s;
+  }
+
+  function round2(n) { return Math.round(n * 100) / 100; }
 
   /* ---------- Indicadores ---------- */
 
@@ -138,9 +158,17 @@
     };
   }
 
+  function performanceBand(p) {
+    if (p === null || p === undefined) return '—';
+    if (p >= 85) return 'excelente';
+    if (p >= 70) return 'bom';
+    if (p >= 50) return 'intermediário';
+    return 'abaixo do esperado';
+  }
+
   /* ---------- Gráficos ---------- */
 
-  // Plugin que escreve o valor em % na ponta de cada barra
+  // Escreve o valor em % na ponta de cada barra
   var pctLabels = {
     id: 'pctLabels',
     afterDatasetsDraw: function (chart, args, opts) {
@@ -149,7 +177,7 @@
       var horizontal = chart.options.indexAxis === 'y';
       ctx.save();
       ctx.font = '600 12px ' + (cssVar('--font') || 'sans-serif');
-      ctx.fillStyle = cssVar('--text') || '#1f2933';
+      ctx.fillStyle = cssVar('--text') || '#0b1f3a';
       chart.data.datasets.forEach(function (ds, di) {
         var meta = chart.getDatasetMeta(di);
         if (meta.hidden) return;
@@ -172,9 +200,19 @@
     }
   };
 
+  function tooltipBase() {
+    return {
+      backgroundColor: cssVar('--tooltip-bg'),
+      titleColor: cssVar('--tooltip-text'),
+      bodyColor: cssVar('--tooltip-text'),
+      padding: 10,
+      displayColors: false
+    };
+  }
+
   function baseOptions(horizontal) {
-    var grid = cssVar('--grid') || '#e5e7eb';
-    var muted = cssVar('--text-muted') || '#52606d';
+    var grid = cssVar('--grid');
+    var muted = cssVar('--text-muted');
     var valueAxis = {
       min: 0, max: 100,
       grid: { color: grid, drawTicks: false },
@@ -190,40 +228,35 @@
       indexAxis: horizontal ? 'y' : 'x',
       responsive: true,
       maintainAspectRatio: false,
-      devicePixelRatio: Math.max(2, (typeof window !== 'undefined' && window.devicePixelRatio) || 1),
+      devicePixelRatio: Math.max(2, window.devicePixelRatio || 1),
       animation: { duration: 300 },
       layout: { padding: horizontal ? { right: 52 } : { top: 22 } },
       scales: horizontal ? { x: valueAxis, y: catAxis } : { x: catAxis, y: valueAxis },
-      plugins: {
-        legend: { display: false },
-        tooltip: {
-          backgroundColor: cssVar('--tooltip-bg') || '#1f2933',
-          titleColor: cssVar('--tooltip-text') || '#fff',
-          bodyColor: cssVar('--tooltip-text') || '#fff',
-          padding: 10,
-          displayColors: false
-        }
-      }
+      plugins: { legend: { display: false }, tooltip: tooltipBase() }
     };
   }
 
-  function truncate(s, n) {
-    s = String(s || '');
-    return s.length > n ? s.slice(0, n - 1) + '…' : s;
+  function legendOptions() {
+    return {
+      display: true, position: 'top', align: 'start',
+      labels: { color: cssVar('--text'), boxWidth: 12, boxHeight: 12, useBorderRadius: true, borderRadius: 3, padding: 14 }
+    };
   }
 
   /**
-   * Gráfico de barras de aproveitamento (%) de uma única série.
-   * items: [{label, pct, mark, gradedMax}]
+   * Barras de aproveitamento (%) de uma única série.
+   * items: [{label, pct, mark?, gradedMax?, detail?}]
    */
   function barChart(canvas, items, horizontal, labelMax) {
-    var accent = cssVar('--accent') || '#257de0';
     var opts = baseOptions(horizontal);
     opts.plugins.tooltip.callbacks = {
       title: function (ctx) { return items[ctx[0].dataIndex].label; },
       label: function (ctx) {
         var it = items[ctx.dataIndex];
-        return ['Aproveitamento: ' + fmtPct(it.pct, 2), 'Nota: ' + fmt(it.mark) + ' de ' + fmt(it.gradedMax)];
+        var lines = ['Aproveitamento: ' + fmtPct(it.pct, 2)];
+        if (it.gradedMax !== undefined) lines.push('Nota: ' + fmt(it.mark) + ' de ' + fmt(it.gradedMax));
+        if (it.detail) lines.push(it.detail);
+        return lines;
       }
     };
     return new Chart(canvas, {
@@ -232,8 +265,8 @@
         labels: items.map(function (it) { return truncate(it.label, labelMax || 40); }),
         datasets: [{
           data: items.map(function (it) { return it.pct === null ? null : round2(it.pct); }),
-          backgroundColor: accent,
-          hoverBackgroundColor: cssVar('--accent-strong') || accent,
+          backgroundColor: cssVar('--accent'),
+          hoverBackgroundColor: cssVar('--accent-strong'),
           colorVar: '--accent',
           hoverColorVar: '--accent-strong',
           borderRadius: 4,
@@ -248,9 +281,159 @@
     });
   }
 
-  function round2(n) { return Math.round(n * 100) / 100; }
+  /**
+   * Barras agrupadas (várias séries).
+   * dims: [{id, label}], series: [{label, values: [pct|null], colorVar}]
+   */
+  function groupedBarChart(canvas, dims, series, horizontal) {
+    var opts = baseOptions(horizontal);
+    opts.plugins.legend = legendOptions();
+    opts.plugins.pctLabels = { display: series.length <= 3 };
+    opts.plugins.tooltip.displayColors = true;
+    opts.plugins.tooltip.callbacks = {
+      title: function (ctx) { return dims[ctx[0].dataIndex].label; },
+      label: function (ctx) { return ctx.dataset.label + ': ' + fmtPct(ctx.raw, 2); }
+    };
+    return new Chart(canvas, {
+      type: 'bar',
+      data: {
+        labels: dims.map(function (d) { return truncate(d.label, horizontal ? 46 : 26); }),
+        datasets: series.map(function (s) {
+          return {
+            label: s.label,
+            data: s.values.map(function (v) { return v === null || v === undefined ? null : round2(v); }),
+            backgroundColor: cssVar(s.colorVar),
+            colorVar: s.colorVar,
+            borderColor: cssVar('--surface'),
+            borderColorVar: '--surface',
+            borderWidth: horizontal ? { top: 1, bottom: 1 } : { left: 1, right: 1 },
+            borderRadius: 4,
+            borderSkipped: 'start',
+            maxBarThickness: 28,
+            categoryPercentage: 0.8,
+            barPercentage: 0.92
+          };
+        })
+      },
+      options: opts,
+      plugins: [pctLabels]
+    });
+  }
+
+  /**
+   * Linhas de aproveitamento (%) ao longo das provas.
+   * labels: rótulos do eixo X; series: [{label, values: [pct|null], colorVar}]
+   */
+  function lineChart(canvas, labels, series) {
+    var grid = cssVar('--grid');
+    var muted = cssVar('--text-muted');
+    var opts = {
+      responsive: true,
+      maintainAspectRatio: false,
+      devicePixelRatio: Math.max(2, window.devicePixelRatio || 1),
+      animation: { duration: 300 },
+      interaction: { mode: 'index', intersect: false },
+      layout: { padding: { top: 8, right: 16 } },
+      scales: {
+        x: { grid: { display: false }, border: { color: grid }, ticks: { color: muted } },
+        y: {
+          min: 0, max: 100, grid: { color: grid, drawTicks: false }, border: { display: false },
+          ticks: { color: muted, padding: 6, stepSize: 25, callback: function (v) { return v + '%'; } }
+        }
+      },
+      plugins: {
+        legend: series.length > 1 ? legendOptions() : { display: false },
+        tooltip: Object.assign(tooltipBase(), {
+          displayColors: series.length > 1,
+          callbacks: {
+            label: function (ctx) { return (series.length > 1 ? ctx.dataset.label + ': ' : 'Aproveitamento: ') + fmtPct(ctx.raw, 1); }
+          }
+        })
+      }
+    };
+    return new Chart(canvas, {
+      type: 'line',
+      data: {
+        labels: labels,
+        datasets: series.map(function (s) {
+          var color = cssVar(s.colorVar);
+          return {
+            label: s.label,
+            data: s.values.map(function (v) { return v === null || v === undefined ? null : round2(v); }),
+            borderColor: color,
+            backgroundColor: color,
+            pointBackgroundColor: color,
+            pointBorderColor: cssVar('--surface'),
+            colorVar: s.colorVar,
+            lineColorVar: s.colorVar,
+            pointBorderColorVar: '--surface',
+            borderWidth: 2,
+            pointRadius: 5,
+            pointHoverRadius: 7,
+            pointBorderWidth: 2,
+            spanGaps: true,
+            tension: 0
+          };
+        })
+      },
+      options: opts
+    });
+  }
+
+  /** Reaplica as cores do tema atual (claro, escuro ou impressão) aos gráficos. */
+  function restyleCharts(charts) {
+    var grid = cssVar('--grid');
+    var muted = cssVar('--text-muted');
+    charts.forEach(function (chart) {
+      var o = chart.options;
+      Object.keys(o.scales || {}).forEach(function (k) {
+        var s = o.scales[k];
+        if (s.ticks) s.ticks.color = muted;
+        if (s.grid && s.grid.display !== false) s.grid.color = grid;
+        if (s.border) s.border.color = grid;
+      });
+      if (o.plugins.legend && o.plugins.legend.labels) o.plugins.legend.labels.color = cssVar('--text');
+      o.plugins.tooltip.backgroundColor = cssVar('--tooltip-bg');
+      o.plugins.tooltip.titleColor = cssVar('--tooltip-text');
+      o.plugins.tooltip.bodyColor = cssVar('--tooltip-text');
+      chart.data.datasets.forEach(function (ds) {
+        if (ds.colorVar) ds.backgroundColor = cssVar(ds.colorVar);
+        if (ds.hoverColorVar) ds.hoverBackgroundColor = cssVar(ds.hoverColorVar);
+        if (ds.borderColorVar) ds.borderColor = cssVar(ds.borderColorVar);
+        if (ds.lineColorVar) { ds.borderColor = cssVar(ds.lineColorVar); ds.pointBackgroundColor = cssVar(ds.lineColorVar); }
+        if (ds.pointBorderColorVar) ds.pointBorderColor = cssVar(ds.pointBorderColorVar);
+      });
+      chart.update('none');
+    });
+  }
 
   /* ---------- Blocos HTML ---------- */
+
+  function card(label, value, sub, extraClass) {
+    return '<div class="card ' + (extraClass || '') + '"><div class="card-label">' + label + '</div>' +
+      '<div class="card-value">' + value + '</div>' + (sub ? '<div class="card-sub">' + sub + '</div>' : '') + '</div>';
+  }
+
+  function chartPanel(title, key, height, extraClass, ariaLabel, footer) {
+    return '<article class="panel ' + (extraClass || '') + '"><h3>' + title + '</h3>' +
+      '<div class="chart-box" style="height:' + height + 'px"><canvas data-chart="' + key + '" role="img" aria-label="' + esc(ariaLabel || title) + '"></canvas></div>' +
+      (footer || '') + '</article>';
+  }
+
+  /**
+   * Estado vazio com explicação e ação.
+   * opts: { title, text, action: { label, href } }
+   */
+  function emptyState(opts) {
+    return '<div class="empty">' +
+      '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h10M4 18h7" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>' +
+      '<h3>' + esc(opts.title) + '</h3>' +
+      (opts.text ? '<p>' + esc(opts.text) + '</p>' : '') +
+      (opts.action || opts.actionHtml ? '<div class="btn-row">' +
+        (opts.action ? '<a class="btn btn-primary" href="' + esc(opts.action.href) + '">' + esc(opts.action.label) + '</a>' : '') +
+        (opts.actionHtml || '') + '</div>' : '') +
+      '</div>';
+  }
 
   function itemsHtml(a) {
     var html = '';
@@ -265,16 +448,12 @@
       html += '<div class="scale"><p class="scale-title">Escala de julgamento' +
         (a.level !== null ? ' — nível atingido: <strong>' + a.level + '</strong>' : '') + '</p><ol class="scale-list">' +
         a.scale.map(function (s) {
-          var current = a.level !== null && levelMatch(a, s);
+          var current = a.level !== null && s.description === a.levelDescription;
           return '<li class="' + (current ? 'current' : '') + '"><span class="scale-score">' + esc(s.score) + '</span><span>' + esc(s.description) + '</span></li>';
         }).join('') + '</ol></div>';
     }
     if (!html) html = '<p class="muted">Sem itens detalhados na coluna G.</p>';
     return html;
-  }
-
-  function levelMatch(a, s) {
-    return s.description === a.levelDescription;
   }
 
   function typeBadge(t) {
@@ -286,19 +465,7 @@
     return esc(id) + (stats.subNames[id] ? ' <span class="muted">' + esc(stats.subNames[id]) + '</span>' : '');
   }
 
-  function card(label, value, sub, extraClass) {
-    return '<div class="card ' + (extraClass || '') + '"><div class="card-label">' + label + '</div>' +
-      '<div class="card-value">' + value + '</div>' + (sub ? '<div class="card-sub">' + sub + '</div>' : '') + '</div>';
-  }
-
-  function performanceBand(p) {
-    if (p >= 85) return 'excelente';
-    if (p >= 70) return 'bom';
-    if (p >= 50) return 'intermediário';
-    return 'abaixo do esperado';
-  }
-
-  function aspectList(stats, list, emptyMsg) {
+  function aspectList(list, emptyMsg) {
     if (!list.length) return '<p class="muted">' + emptyMsg + '</p>';
     return '<ul class="aspect-list">' + list.map(function (a) {
       return '<li>' + typeBadge(a.type) + '<span class="aspect-sub">' + esc(a.subId || '—') + '</span>' +
@@ -307,47 +474,75 @@
     }).join('') + '</ul>';
   }
 
-  /* ---------- "O que precisa melhorar" (regras) ---------- */
+  /* ---------- Seção: Resumo ---------- */
 
-  function improvementHtml(stats) {
-    var html = '';
-    var p = stats.pct;
-    html += '<p>Aproveitamento geral de <strong>' + fmtPct(p, 2) + '</strong> (' + fmt(stats.obtained) + ' de ' +
-      fmt(stats.gradedMax) + ' pontos), considerado <strong>' + performanceBand(p) + '</strong>. Foram perdidos <strong>' +
-      fmt(stats.lost) + '</strong> pontos em ' + fmtInt(stats.losses.length) + ' aspectos.</p>';
+  function renderSummary(el, stats) {
+    var pending = stats.pendingCount > 0
+      ? '<div class="notice notice-warn" role="status"><strong>' + fmtInt(stats.pendingCount) + ' de ' + fmtInt(stats.aspectCount) +
+        ' aspectos estão sem nota lançada</strong> na coluna M. O aproveitamento considera apenas os ' +
+        fmtInt(stats.gradedCount) + ' aspectos avaliados (' + fmt(stats.gradedMax) + ' de ' + fmt(stats.totalMax) + ' pontos possíveis).</div>'
+      : '';
+    el.innerHTML = pending +
+      '<section class="cards" aria-label="Resumo">' +
+        card('Nota obtida', fmt(stats.obtained) + '<span class="of"> / ' + fmt(stats.gradedMax) + '</span>',
+          stats.pendingCount ? 'Nota máxima da prova: ' + fmt(stats.totalMax) : 'Nota máxima da prova', 'card-main') +
+        card('Aproveitamento', fmtPct(stats.pct, 2), performanceBand(stats.pct)) +
+        card('Pontos perdidos', fmt(stats.lost), fmtInt(stats.losses.length) + ' aspectos com perda') +
+        card('Aspectos zerados', fmtInt(stats.zeroed.length), 'de ' + fmtInt(stats.gradedCount) + ' avaliados') +
+        card('Com nota máxima', fmtInt(stats.full.length), 'de ' + fmtInt(stats.gradedCount) + ' avaliados') +
+      '</section>' +
+      '<section class="panel"><h3>Faixa geral</h3><p class="lead-text">Aproveitamento geral de <strong>' + fmtPct(stats.pct, 2) + '</strong> (' +
+        fmt(stats.obtained) + ' de ' + fmt(stats.gradedMax) + ' pontos), considerado <strong>' + performanceBand(stats.pct) +
+        '</strong>. Foram perdidos <strong>' + fmt(stats.lost) + '</strong> pontos em ' + fmtInt(stats.losses.length) + ' de ' +
+        fmtInt(stats.gradedCount) + ' aspectos avaliados.</p></section>';
+    return [];
+  }
 
+  /* ---------- Seção: Gráficos ---------- */
+
+  function renderChartsSection(el, stats) {
+    var subH = Math.max(160, stats.subcriteria.length * 34 + 40);
+    var secH = Math.max(160, stats.sections.length * 38 + 40);
+    el.innerHTML =
+      '<div class="panel-grid">' +
+        chartPanel('Aproveitamento por critério', 'crit', 280) +
+        chartPanel('Medição × Julgamento', 'type', 280) +
+      '</div>' +
+      chartPanel('Aproveitamento por subcritério', 'sub', subH) +
+      chartPanel('Aproveitamento por seção WSOS', 'sec', secH);
+    var q = function (k) { return el.querySelector('[data-chart="' + k + '"]'); };
+    var ok = function (c) { return c.pct !== null && c.id !== '—'; };
+    return [
+      barChart(q('crit'), stats.criteria.filter(ok), false, 24),
+      barChart(q('type'), stats.types.filter(ok), false, 24),
+      barChart(q('sub'), stats.subcriteria.filter(ok), true, 44),
+      barChart(q('sec'), stats.sections.filter(ok), true, 52)
+    ];
+  }
+
+  /* ---------- Seção: O que melhorar ---------- */
+
+  function renderImproveSection(el, stats) {
     var subs = stats.subcriteria.filter(function (s) { return s.pct !== null && s.id !== '—'; });
     var weakSubs = subs.slice().sort(function (a, b) { return a.pct - b.pct || b.lost - a.lost; })
       .filter(function (s) { return s.pct < 100 - EPS; }).slice(0, 3);
     var secs = stats.sections.filter(function (s) { return s.pct !== null && s.id !== '—'; });
     var weakSecs = secs.slice().sort(function (a, b) { return a.pct - b.pct || b.lost - a.lost; })
       .filter(function (s) { return s.pct < 100 - EPS; }).slice(0, 2);
-
-    html += '<div class="improve-grid">';
-    html += '<div><h4>Subcritérios com menor aproveitamento</h4>';
-    if (weakSubs.length) {
-      html += '<ol class="rank-simple">' + weakSubs.map(function (s) {
-        return '<li><strong>' + esc(s.label) + '</strong>: ' + fmtPct(s.pct, 1) + ' — ' + fmt(s.lost) + ' pontos perdidos.</li>';
-      }).join('') + '</ol>';
-    } else {
-      html += '<p class="muted">Todos os subcritérios atingiram a nota máxima.</p>';
-    }
-    html += '</div><div><h4>Seções WSOS com menor aproveitamento</h4>';
-    if (weakSecs.length) {
-      html += '<ol class="rank-simple">' + weakSecs.map(function (s) {
-        return '<li><strong>' + esc(s.label) + '</strong>: ' + fmtPct(s.pct, 1) + ' — ' + fmt(s.lost) + ' pontos perdidos.</li>';
-      }).join('') + '</ol>';
-    } else {
-      html += '<p class="muted">Todas as seções WSOS atingiram a nota máxima.</p>';
-    }
-    html += '</div></div>';
-
+    var strong = subs.filter(function (s) { return s.pct > 85; }).sort(function (a, b) { return b.pct - a.pct; });
     var prio = stats.losses.slice(0, 10);
-    html += '<h4>Aspectos prioritários para revisar</h4>';
-    if (prio.length) {
-      html += '<p class="muted">Ordenados pela maior perda de pontos' +
-        (stats.losses.length > prio.length ? ' (os ' + prio.length + ' primeiros de ' + stats.losses.length + ')' : '') + '.</p>';
-      html += '<ol class="priority">' + prio.map(function (a) {
+
+    function weakList(list, emptyMsg) {
+      if (!list.length) return '<p class="muted">' + emptyMsg + '</p>';
+      return '<ol class="rank-simple">' + list.map(function (s) {
+        return '<li><strong>' + esc(s.label) + '</strong>: ' + fmtPct(s.pct, 1) + ' — ' + fmt(s.lost) + ' pontos perdidos.</li>';
+      }).join('') + '</ol>';
+    }
+
+    var prioHtml = !prio.length ? '<p class="muted">Nenhum aspecto com perda de pontos.</p>' :
+      '<p class="muted">Ordenados pela maior perda de pontos' +
+      (stats.losses.length > prio.length ? ' (os ' + prio.length + ' primeiros de ' + stats.losses.length + ')' : '') + '.</p>' +
+      '<ol class="priority">' + prio.map(function (a) {
         var body = '';
         if (a.type === 'J') {
           var top = a.scale.length ? a.scale.reduce(function (m, s) { return s.score > m.score ? s : m; }, a.scale[0]) : null;
@@ -365,26 +560,23 @@
           '<div class="priority-meta">Nota ' + fmt(a.mark) + ' de ' + fmt(a.max) + (a.wsos !== null ? ' · WSOS ' + esc(a.wsos) : '') + ' · linha ' + a.row + '</div>' +
           body + '</li>';
       }).join('') + '</ol>';
-    } else {
-      html += '<p class="muted">Nenhum aspecto com perda de pontos.</p>';
-    }
 
-    var strong = subs.filter(function (s) { return s.pct > 85; }).sort(function (a, b) { return b.pct - a.pct; });
-    html += '<h4>Pontos fortes</h4>';
-    if (strong.length) {
-      html += '<ul class="strengths">' + strong.map(function (s) {
-        return '<li><strong>' + esc(s.label) + '</strong>: ' + fmtPct(s.pct, 1) + '</li>';
-      }).join('') + '</ul>';
-    } else {
-      html += '<p class="muted">Nenhum subcritério ficou acima de 85% de aproveitamento.</p>';
-    }
-    if (stats.full.length) {
-      html += '<p>Além disso, <strong>' + fmtInt(stats.full.length) + '</strong> aspectos receberam a nota máxima.</p>';
-    }
-    return html;
+    el.innerHTML =
+      '<div class="panel-grid">' +
+        '<article class="panel"><h3>Subcritérios mais fracos</h3>' + weakList(weakSubs, 'Todos os subcritérios atingiram a nota máxima.') + '</article>' +
+        '<article class="panel"><h3>Seções WSOS mais fracas</h3>' + weakList(weakSecs, 'Todas as seções WSOS atingiram a nota máxima.') + '</article>' +
+      '</div>' +
+      '<section class="panel"><h3>Aspectos prioritários para revisar</h3>' + prioHtml + '</section>' +
+      '<section class="panel"><h3>Pontos fortes</h3>' +
+        (strong.length ? '<ul class="strengths">' + strong.map(function (s) {
+          return '<li><strong>' + esc(s.label) + '</strong>: ' + fmtPct(s.pct, 1) + '</li>';
+        }).join('') + '</ul>' : '<p class="muted">Nenhum subcritério ficou acima de 85% de aproveitamento.</p>') +
+        (stats.full.length ? '<p>Além disso, <strong>' + fmtInt(stats.full.length) + '</strong> aspectos receberam a nota máxima.</p>' : '') +
+      '</section>';
+    return [];
   }
 
-  /* ---------- Tabela completa ---------- */
+  /* ---------- Seção: Aspectos ---------- */
 
   var COLUMNS = [
     { key: 'subId', label: 'Subcritério', type: 'text' },
@@ -399,6 +591,27 @@
 
   function normalize(s) {
     return String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
+  }
+
+  var rankingSeq = 0;
+  function rankingHtml(stats) {
+    var top = stats.losses.slice(0, 10);
+    if (!top.length) return '<p class="muted">Nenhum aspecto com perda de pontos.</p>';
+    return '<ol class="ranking">' + top.map(function (a, i) {
+      var id = 'rk-' + (++rankingSeq);
+      return '<li class="ranking-item">' +
+        '<div class="ranking-row">' +
+          '<span class="ranking-pos">' + (i + 1) + '</span>' +
+          '<div class="ranking-main">' +
+            '<div class="ranking-sub">' + typeBadge(a.type) + ' ' + subLabel(stats, a.subId) + '</div>' +
+            '<div class="ranking-desc">' + esc(a.description) + '</div>' +
+          '</div>' +
+          '<div class="ranking-nums"><span class="ranking-loss">−' + fmt(a.lost) + '</span><span class="muted small">' + fmt(a.mark) + ' / ' + fmt(a.max) + '</span></div>' +
+          '<button type="button" class="btn btn-small" data-toggle aria-expanded="false" aria-controls="' + id + '">Ver itens</button>' +
+        '</div>' +
+        '<div class="ranking-details" id="' + id + '" hidden>' + itemsHtml(a) + '</div>' +
+      '</li>';
+    }).join('') + '</ol>';
   }
 
   function setupTable(root, data, stats) {
@@ -483,19 +696,7 @@
     render();
   }
 
-  /* ---------- Dashboard do competidor ---------- */
-
-  function renderDashboard(container, entry, handlers) {
-    var data = entry.data;
-    var stats = entry.stats;
-    var charts = [];
-
-    var pendingNote = stats.pendingCount > 0
-      ? '<div class="notice notice-warn" role="status"><strong>' + fmtInt(stats.pendingCount) + ' de ' + fmtInt(stats.aspectCount) +
-        ' aspectos estão sem nota lançada</strong> na coluna M. Eles não entram no cálculo: o aproveitamento considera apenas os ' +
-        fmtInt(stats.gradedCount) + ' aspectos avaliados (' + fmt(stats.gradedMax) + ' de ' + fmt(stats.totalMax) + ' pontos possíveis).</div>'
-      : '';
-
+  function renderAspectsSection(el, data, stats) {
     var critOptions = stats.criteria.filter(function (c) { return c.id !== '—'; }).map(function (c) {
       return '<option value="' + esc(c.id) + '">' + esc(c.label) + '</option>';
     }).join('');
@@ -503,54 +704,14 @@
       return '<option value="' + esc(s.id) + '">' + esc(truncate(s.label, 48)) + '</option>';
     }).join('');
 
-    var subChartHeight = Math.max(160, stats.subcriteria.length * 34 + 40);
-    var secChartHeight = Math.max(160, stats.sections.length * 38 + 40);
-
-    container.innerHTML =
-      '<header class="dash-header">' +
-        '<div class="dash-title">' +
-          '<p class="eyebrow">Relatório de desempenho</p>' +
-          '<h2>' + esc(data.title || 'Prova sem título') + '</h2>' +
-          '<p class="muted file-name">Arquivo: ' + esc(data.fileName) + '</p>' +
-        '</div>' +
-        '<div class="dash-actions">' +
-          '<label class="field"><span>Nome do competidor</span>' +
-            '<input type="text" data-name maxlength="80" placeholder="Digite o nome (opcional)" value="' + esc(entry.name) + '"></label>' +
-          '<div class="btn-row">' +
-            '<button type="button" class="btn btn-primary" data-print>Imprimir / salvar PDF</button>' +
-            '<button type="button" class="btn btn-ghost" data-remove>Remover arquivo</button>' +
-          '</div>' +
-        '</div>' +
-        '<p class="print-only print-name" data-print-name>' + (entry.name ? 'Competidor: ' + esc(entry.name) : '') + '</p>' +
-      '</header>' +
-      pendingNote +
-      '<section class="cards" aria-label="Resumo">' +
-        card('Nota obtida', fmt(stats.obtained) + '<span class="of"> / ' + fmt(stats.gradedMax) + '</span>',
-          stats.pendingCount ? 'Nota máxima da prova: ' + fmt(stats.totalMax) : 'Nota máxima da prova', 'card-main') +
-        card('Aproveitamento', fmtPct(stats.pct, 2), performanceBand(stats.pct)) +
-        card('Pontos perdidos', fmt(stats.lost), fmtInt(stats.losses.length) + ' aspectos com perda') +
-        card('Aspectos zerados', fmtInt(stats.zeroed.length), 'de ' + fmtInt(stats.gradedCount) + ' avaliados') +
-        card('Com nota máxima', fmtInt(stats.full.length), 'de ' + fmtInt(stats.gradedCount) + ' avaliados') +
-      '</section>' +
-      '<section class="panel-grid charts">' +
-        '<article class="panel"><h3>Aproveitamento por critério</h3><div class="chart-box" style="height:260px"><canvas data-chart="crit" role="img" aria-label="Gráfico de aproveitamento por critério"></canvas></div></article>' +
-        '<article class="panel"><h3>Medição × Julgamento</h3><div class="chart-box" style="height:260px"><canvas data-chart="type" role="img" aria-label="Gráfico de aproveitamento por tipo de aspecto"></canvas></div></article>' +
-        '<article class="panel span-2"><h3>Aproveitamento por subcritério</h3><div class="chart-box" style="height:' + subChartHeight + 'px"><canvas data-chart="sub" role="img" aria-label="Gráfico de aproveitamento por subcritério"></canvas></div></article>' +
-        '<article class="panel span-2"><h3>Aproveitamento por seção WSOS</h3><div class="chart-box" style="height:' + secChartHeight + 'px"><canvas data-chart="sec" role="img" aria-label="Gráfico de aproveitamento por seção WSOS"></canvas></div></article>' +
-      '</section>' +
-      '<section class="panel">' +
-        '<h3>Os 10 aspectos com mais pontos perdidos</h3>' +
-        rankingHtml(stats) +
-      '</section>' +
-      '<section class="panel-grid">' +
+    el.innerHTML =
+      '<section class="panel"><h3>Os 10 aspectos com mais pontos perdidos</h3>' + rankingHtml(stats) + '</section>' +
+      '<div class="panel-grid">' +
         '<article class="panel"><h3>Aspectos zerados <span class="count">' + fmtInt(stats.zeroed.length) + '</span></h3>' +
-          aspectList(stats, stats.zeroed, 'Nenhum aspecto ficou com nota zero.') + '</article>' +
+          aspectList(stats.zeroed, 'Nenhum aspecto ficou com nota zero.') + '</article>' +
         '<article class="panel"><h3>Aspectos com nota máxima <span class="count">' + fmtInt(stats.full.length) + '</span></h3>' +
-          aspectList(stats, stats.full, 'Nenhum aspecto recebeu a nota máxima.') + '</article>' +
-      '</section>' +
-      '<section class="panel improve">' +
-        '<h3>O que precisa melhorar</h3>' + improvementHtml(stats) +
-      '</section>' +
+          aspectList(stats.full, 'Nenhum aspecto recebeu a nota máxima.') + '</article>' +
+      '</div>' +
       '<section class="panel table-panel">' +
         '<h3>Todos os aspectos</h3>' +
         '<div class="filters">' +
@@ -569,212 +730,108 @@
         '</tr></thead><tbody></tbody></table></div>' +
       '</section>';
 
-    // Gráficos
-    var q = function (sel) { return container.querySelector(sel); };
-    charts.push(barChart(q('[data-chart="crit"]'), stats.criteria.filter(function (c) { return c.pct !== null; }), false, 24));
-    charts.push(barChart(q('[data-chart="type"]'), stats.types.filter(function (c) { return c.pct !== null; }), false, 24));
-    charts.push(barChart(q('[data-chart="sub"]'), stats.subcriteria.filter(function (c) { return c.pct !== null; }), true, 44));
-    charts.push(barChart(q('[data-chart="sec"]'), stats.sections.filter(function (c) { return c.pct !== null; }), true, 52));
-
-    // Ranking: expandir itens
-    container.querySelectorAll('[data-toggle]').forEach(function (btn) {
+    el.querySelectorAll('[data-toggle]').forEach(function (btn) {
       btn.addEventListener('click', function () {
-        var target = container.querySelector('#' + btn.getAttribute('aria-controls'));
+        var target = el.querySelector('#' + btn.getAttribute('aria-controls'));
         var open = btn.getAttribute('aria-expanded') === 'true';
         btn.setAttribute('aria-expanded', String(!open));
         btn.textContent = open ? 'Ver itens' : 'Ocultar itens';
         target.hidden = open;
       });
     });
-
-    setupTable(q('.table-panel'), data, stats);
-
-    var nameInput = q('[data-name]');
-    nameInput.addEventListener('input', function () {
-      entry.name = nameInput.value.trim();
-      q('[data-print-name]').textContent = entry.name ? 'Competidor: ' + entry.name : '';
-      if (handlers && handlers.onRename) handlers.onRename(entry);
-    });
-    q('[data-print]').addEventListener('click', function () { window.print(); });
-    q('[data-remove]').addEventListener('click', function () {
-      if (handlers && handlers.onRemove) handlers.onRemove(entry);
-    });
-
-    return charts;
-  }
-
-  var rankingSeq = 0;
-  function rankingHtml(stats) {
-    var top = stats.losses.slice(0, 10);
-    if (!top.length) return '<p class="muted">Nenhum aspecto com perda de pontos.</p>';
-    return '<ol class="ranking">' + top.map(function (a, i) {
-      var id = 'rk-' + (++rankingSeq);
-      return '<li class="ranking-item">' +
-        '<div class="ranking-row">' +
-          '<span class="ranking-pos">' + (i + 1) + '</span>' +
-          '<div class="ranking-main">' +
-            '<div class="ranking-sub">' + typeBadge(a.type) + ' ' + subLabel(stats, a.subId) + '</div>' +
-            '<div class="ranking-desc">' + esc(a.description) + '</div>' +
-          '</div>' +
-          '<div class="ranking-nums"><span class="ranking-loss">−' + fmt(a.lost) + '</span><span class="muted small">' + fmt(a.mark) + ' / ' + fmt(a.max) + '</span></div>' +
-          '<button type="button" class="btn btn-small" data-toggle aria-expanded="false" aria-controls="' + id + '">Ver itens</button>' +
-        '</div>' +
-        '<div class="ranking-details" id="' + id + '" hidden>' + itemsHtml(a) + '</div>' +
-      '</li>';
-    }).join('') + '</ol>';
+    setupTable(el.querySelector('.table-panel'), data, stats);
+    return [];
   }
 
   /* ---------- Comparação ---------- */
 
-  function seriesColors() {
-    var out = [];
-    for (var i = 1; i <= 8; i++) out.push(cssVar('--series-' + i));
-    return out;
-  }
-
-  function renderComparison(container, entries, displayName) {
-    var charts = [];
-    var colors = seriesColors();
-    var shown = entries.slice(0, 8);
-    var titles = {};
-    entries.forEach(function (e) { titles[e.data.title || ''] = true; });
-    var mixed = Object.keys(titles).length > 1;
+  /**
+   * items: [{ name, summary, sub }] — summary no formato do Store (pct, criteria, sections)
+   */
+  function renderComparison(container, items) {
+    var shown = items.slice(0, 8);
+    var colorVar = function (i) { return '--series-' + (i + 1); };
 
     function dims(kind) {
-      var map = {};
-      var order = [];
-      shown.forEach(function (e) {
-        e.stats[kind].forEach(function (d) {
-          if (d.id === '—') return;
+      var map = {}, order = [];
+      shown.forEach(function (it) {
+        it.summary[kind].forEach(function (d) {
           if (!map[d.id]) { map[d.id] = d.label; order.push(d.id); }
         });
       });
       order.sort(function (a, b) { return a.localeCompare(b, 'pt-BR', { numeric: true }); });
       return order.map(function (id) { return { id: id, label: map[id] }; });
     }
-
-    function valueFor(e, kind, id) {
-      var d = e.stats[kind].filter(function (x) { return x.id === id; })[0];
+    function valueFor(it, kind, id) {
+      var d = it.summary[kind].filter(function (x) { return x.id === id; })[0];
       return d ? d.pct : null;
     }
-
-    function tableHtml(kind, title) {
-      var ds = dims(kind);
+    function tableHtml(kind, title, ds) {
       return '<div class="table-wrap"><table class="data-table compare-table"><thead><tr><th scope="col">' + title + '</th>' +
-        shown.map(function (e, i) {
-          return '<th scope="col" class="num"><span class="swatch" style="background:' + colors[i] + '"></span>' + esc(displayName(e)) + '</th>';
+        shown.map(function (it, i) {
+          return '<th scope="col" class="num"><span class="swatch" style="background:var(' + colorVar(i) + ')"></span>' + esc(it.name) + '</th>';
         }).join('') + '</tr></thead><tbody>' +
         ds.map(function (d) {
-          var vals = shown.map(function (e) { return valueFor(e, kind, d.id); });
+          var vals = shown.map(function (it) { return valueFor(it, kind, d.id); });
           var best = Math.max.apply(null, vals.filter(function (v) { return v !== null; }));
           return '<tr><th scope="row">' + esc(d.label) + '</th>' + vals.map(function (v) {
             return '<td class="num' + (v !== null && shown.length > 1 && Math.abs(v - best) < EPS ? ' best' : '') + '">' + fmtPct(v, 1) + '</td>';
           }).join('') + '</tr>';
         }).join('') +
-        '<tr class="total"><th scope="row">Geral</th>' + shown.map(function (e) {
-          return '<td class="num">' + fmtPct(e.stats.pct, 2) + '</td>';
-        }).join('') + '</tr>' +
-        '</tbody></table></div>';
+        '<tr class="total"><th scope="row">Geral</th>' + shown.map(function (it) {
+          return '<td class="num">' + fmtPct(it.summary.pct, 2) + '</td>';
+        }).join('') + '</tr></tbody></table></div>';
     }
-
-    var summary = '<div class="cards compare-cards">' + shown.map(function (e, i) {
-      return '<div class="card"><div class="card-label"><span class="swatch" style="background:' + colors[i] + '"></span>' + esc(displayName(e)) + '</div>' +
-        '<div class="card-value">' + fmtPct(e.stats.pct, 2) + '</div><div class="card-sub">' + fmt(e.stats.obtained) + ' / ' + fmt(e.stats.gradedMax) + ' · ' + esc(e.data.fileName) + '</div></div>';
-    }).join('') + '</div>';
 
     var critDims = dims('criteria');
     var secDims = dims('sections');
 
     container.innerHTML =
-      '<header class="dash-header"><div class="dash-title"><p class="eyebrow">Comparação da sessão</p><h2>Comparação entre competidores</h2>' +
-      '<p class="muted">' + fmtInt(entries.length) + ' arquivos carregados. Os dados ficam apenas nesta aba do navegador.</p></div>' +
-      '<div class="dash-actions"><div class="btn-row"><button type="button" class="btn btn-primary" data-print>Imprimir / salvar PDF</button></div></div></header>' +
-      (mixed ? '<div class="notice notice-warn" role="status">Os arquivos carregados são de provas diferentes (título na célula A1 diferente). A comparação junta critérios e seções pela letra e pelo número.</div>' : '') +
-      (entries.length > 8 ? '<div class="notice" role="status">A comparação mostra os 8 primeiros competidores carregados.</div>' : '') +
-      summary +
+      (items.length > 8 ? '<div class="notice" role="status">A comparação mostra os 8 primeiros competidores.</div>' : '') +
+      '<div class="cards">' + shown.map(function (it, i) {
+        return '<div class="card"><div class="card-label"><span class="swatch" style="background:var(' + colorVar(i) + ')"></span>' + esc(it.name) + '</div>' +
+          '<div class="card-value">' + fmtPct(it.summary.pct, 2) + '</div><div class="card-sub">' + esc(it.sub || '') + '</div></div>';
+      }).join('') + '</div>' +
       '<section class="panel"><h3>Aproveitamento por critério</h3>' +
-        '<div class="chart-box" style="height:' + Math.max(280, critDims.length * 40 + 120) + 'px"><canvas data-chart="ccrit" role="img" aria-label="Comparação por critério"></canvas></div>' +
-        tableHtml('criteria', 'Critério') + '</section>' +
+        '<div class="chart-box" style="height:' + Math.max(300, critDims.length * 40 + 120) + 'px"><canvas data-chart="ccrit" role="img" aria-label="Comparação por critério"></canvas></div>' +
+        tableHtml('criteria', 'Critério', critDims) + '</section>' +
       '<section class="panel"><h3>Aproveitamento por seção WSOS</h3>' +
         '<div class="chart-box" style="height:' + Math.max(320, secDims.length * shown.length * 16 + 120) + 'px"><canvas data-chart="csec" role="img" aria-label="Comparação por seção WSOS"></canvas></div>' +
-        tableHtml('sections', 'Seção WSOS') + '</section>';
+        tableHtml('sections', 'Seção WSOS', secDims) + '</section>';
 
-    function groupedChart(canvas, ds, kind, horizontal) {
-      var opts = baseOptions(horizontal);
-      opts.plugins.legend = {
-        display: true, position: 'top', align: 'start',
-        labels: { color: cssVar('--text'), boxWidth: 12, boxHeight: 12, useBorderRadius: true, borderRadius: 3 }
-      };
-      opts.plugins.pctLabels = { display: shown.length <= 3 };
-      opts.plugins.tooltip.displayColors = true;
-      opts.plugins.tooltip.callbacks = {
-        title: function (ctx) { return ds[ctx[0].dataIndex].label; },
-        label: function (ctx) { return ctx.dataset.label + ': ' + fmtPct(ctx.raw, 2); }
-      };
-      return new Chart(canvas, {
-        type: 'bar',
-        data: {
-          labels: ds.map(function (d) { return truncate(d.label, horizontal ? 46 : 26); }),
-          datasets: shown.map(function (e, i) {
-            return {
-              label: displayName(e),
-              data: ds.map(function (d) { var v = valueFor(e, kind, d.id); return v === null ? null : round2(v); }),
-              backgroundColor: colors[i],
-              colorVar: '--series-' + (i + 1),
-              borderColor: cssVar('--surface'),
-              borderColorVar: '--surface',
-              borderWidth: horizontal ? { top: 1, bottom: 1 } : { left: 1, right: 1 },
-              borderRadius: 4,
-              borderSkipped: 'start',
-              maxBarThickness: 28,
-              categoryPercentage: 0.8,
-              barPercentage: 0.92
-            };
-          })
-        },
-        options: opts,
-        plugins: [pctLabels]
+    function seriesFor(kind, ds) {
+      return shown.map(function (it, i) {
+        return { label: it.name, colorVar: colorVar(i), values: ds.map(function (d) { return valueFor(it, kind, d.id); }) };
       });
     }
-
-    charts.push(groupedChart(container.querySelector('[data-chart="ccrit"]'), critDims, 'criteria', false));
-    charts.push(groupedChart(container.querySelector('[data-chart="csec"]'), secDims, 'sections', true));
-    container.querySelector('[data-print]').addEventListener('click', function () { window.print(); });
-    return charts;
-  }
-
-  /** Reaplica as cores do tema atual (tela, tema escuro ou impressão) aos gráficos. */
-  function restyleCharts(charts) {
-    var grid = cssVar('--grid');
-    var muted = cssVar('--text-muted');
-    charts.forEach(function (chart) {
-      var o = chart.options;
-      Object.keys(o.scales || {}).forEach(function (k) {
-        var s = o.scales[k];
-        if (s.ticks) s.ticks.color = muted;
-        if (s.grid && s.grid.display !== false) s.grid.color = grid;
-        if (s.border) s.border.color = grid;
-      });
-      if (o.plugins.legend && o.plugins.legend.labels) o.plugins.legend.labels.color = cssVar('--text');
-      o.plugins.tooltip.backgroundColor = cssVar('--tooltip-bg');
-      o.plugins.tooltip.titleColor = cssVar('--tooltip-text');
-      o.plugins.tooltip.bodyColor = cssVar('--tooltip-text');
-      chart.data.datasets.forEach(function (ds, i) {
-        if (ds.colorVar) ds.backgroundColor = cssVar(ds.colorVar);
-        if (ds.hoverColorVar) ds.hoverBackgroundColor = cssVar(ds.hoverColorVar);
-        if (ds.borderColorVar) ds.borderColor = cssVar(ds.borderColorVar);
-      });
-      chart.update('none');
-    });
+    return [
+      groupedBarChart(container.querySelector('[data-chart="ccrit"]'), critDims, seriesFor('criteria', critDims), false),
+      groupedBarChart(container.querySelector('[data-chart="csec"]'), secDims, seriesFor('sections', secDims), true)
+    ];
   }
 
   root.Dashboard = {
-    restyleCharts: restyleCharts,
     computeStats: computeStats,
-    renderDashboard: renderDashboard,
+    performanceBand: performanceBand,
+    barChart: barChart,
+    groupedBarChart: groupedBarChart,
+    lineChart: lineChart,
+    restyleCharts: restyleCharts,
+    card: card,
+    chartPanel: chartPanel,
+    emptyState: emptyState,
+    renderSummary: renderSummary,
+    renderChartsSection: renderChartsSection,
+    renderImproveSection: renderImproveSection,
+    renderAspectsSection: renderAspectsSection,
     renderComparison: renderComparison,
     fmt: fmt,
     fmtPct: fmtPct,
+    fmtSigned: fmtSigned,
+    fmtInt: fmtInt,
+    fmtDate: fmtDate,
+    fmtDateTime: fmtDateTime,
+    truncate: truncate,
     esc: esc
   };
 })(typeof self !== 'undefined' ? self : this);
