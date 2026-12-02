@@ -25,11 +25,11 @@ Não há competidores, provas nem avaliações cadastrados: a primeira avaliaç�
 | Perfil | O que faz | Páginas |
 |---|---|---|
 | **Coordenador** | Visão geral de todas as escolas e modalidades | Visão geral · Escolas em evolução · Modalidades · Escolas |
-| **Interlocutor** | Gestão e visão da própria unidade | Painel da unidade · Modalidades da unidade · Avaliadores |
+| **Interlocutor** | Gestão e visão da própria unidade | Painel da unidade · Acompanhamento por modalidade · Modalidades da unidade · Avaliadores |
 | **Avaliador** | Competidores, provas e desempenho das suas modalidades | Competidores · Provas · Desempenho do competidor · Comparação |
 
 - **Coordenador:** cartões gerais e aproveitamento médio por escola; ranking das escolas de uma modalidade pelo aproveitamento médio e pela evolução (média da diferença entre a primeira e a última prova de cada competidor), com gráfico de linha por data de prova; cadastro do catálogo de modalidades e das escolas.
-- **Interlocutor:** escolhe a unidade na entrada. Vê o painel da unidade (aproveitamento por modalidade, competidores em destaque e com mais dificuldade, critérios e seções WSOS mais fracos), escolhe as modalidades que a unidade oferece e cadastra os avaliadores, vinculando cada um a uma ou mais modalidades.
+- **Interlocutor:** escolhe a unidade na entrada. Vê o painel da unidade (aproveitamento por modalidade, competidores em destaque e com mais dificuldade, critérios e seções WSOS mais fracos) e entra em cada modalidade no **Acompanhamento por modalidade**: provas aplicadas e CIS enviadas por mês, o que foi feito (provas com data, módulo, competidores avaliados e média), evolução média e de cada competidor, critérios e seções WSOS mais fracos, aspectos que mais perderam pontos e pontos fortes. Também escolhe as modalidades que a unidade oferece e cadastra os avaliadores, vinculando cada um a uma ou mais modalidades.
 - **Avaliador:** escolhe o próprio nome na entrada. Cadastra competidores e provas (nome, módulo e data), envia a CIS de um competidor para uma prova e vê o histórico de envios. O desempenho do competidor é dividido em subabas: **Resumo**, **Gráficos**, **O que melhorar**, **Aspectos** e **Evolução**. A página **Comparação** compara os seus competidores na mesma prova.
 
 O botão **Trocar perfil**, na barra superior, volta à tela de entrada sem apagar os dados da sessão.
