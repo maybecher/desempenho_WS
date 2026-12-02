@@ -1,31 +1,46 @@
 # Desempenho WS
 
-Plataforma web para gerar, na hora, um **dashboard de desempenho do competidor** a partir da planilha de correção de prova **CIS** (padrão WorldSkills).
+Plataforma web para acompanhar o **desempenho de competidores** a partir das planilhas de correção de prova **CIS** (padrão WorldSkills), organizada por perfis: Coordenador, Interlocutor e Avaliador.
 
-O treinador arrasta ou seleciona o arquivo Excel (`.xlsx`) e o site mostra o aproveitamento por critério, subcritério e seção WSOS, os aspectos com mais pontos perdidos e um texto com o que precisa melhorar.
+> **Versão de demonstração:** sem login e sem dados salvos. Qualquer pessoa escolhe um perfil na tela de entrada.
 
 ## Privacidade
 
 - Todo o processamento acontece **no navegador**.
-- O arquivo **não é enviado** para nenhum servidor e **não é alterado**.
-- **Nada fica salvo**: ao recarregar ou fechar a página, tudo é apagado.
+- As planilhas **não são enviadas** para nenhum servidor e **não são alteradas**.
+- **Nada fica salvo** (nem no armazenamento do navegador): ao recarregar ou fechar a página, tudo é apagado.
+
+## Perfis
+
+| Perfil | O que faz | Páginas |
+|---|---|---|
+| **Coordenador** | Visão geral de todas as escolas e modalidades | Visão geral · Escolas em evolução · Modalidades · Escolas |
+| **Interlocutor** | Gestão e visão da própria unidade | Painel da unidade · Modalidades da unidade · Avaliadores |
+| **Avaliador** | Competidores, provas e desempenho das suas modalidades | Competidores · Provas · Desempenho do competidor · Comparação |
+
+- **Coordenador:** cartões gerais e aproveitamento médio por escola; ranking das escolas de uma modalidade pelo aproveitamento médio e pela evolução (média da diferença entre a primeira e a última prova de cada competidor), com gráfico de linha por data de prova; cadastro do catálogo de modalidades e das escolas.
+- **Interlocutor:** escolhe a unidade na entrada. Vê o painel da unidade (aproveitamento por modalidade, competidores em destaque e com mais dificuldade, critérios e seções WSOS mais fracos), escolhe as modalidades que a unidade oferece e cadastra os avaliadores, vinculando cada um a uma ou mais modalidades.
+- **Avaliador:** escolhe o próprio nome na entrada. Cadastra competidores e provas (nome, módulo e data), envia a CIS de um competidor para uma prova e vê o histórico de envios. O desempenho do competidor é dividido em subabas: **Resumo**, **Gráficos**, **O que melhorar**, **Aspectos** e **Evolução**. A página **Comparação** compara os seus competidores na mesma prova.
+
+O botão **Trocar perfil**, na barra superior, volta à tela de entrada sem apagar os dados da sessão.
 
 ## Como usar
 
 1. Abra o site.
-2. Arraste o arquivo `.xlsx` da CIS para a área indicada ou clique em **Selecionar arquivo**.
-3. (Opcional) Digite o nome do competidor no topo do dashboard.
-4. Para comparar competidores, use **+ Adicionar CIS** e carregue outros arquivos. A aba **Comparação** aparece a partir de dois arquivos.
-5. Use **Imprimir / salvar PDF** para gerar o relatório.
+2. Para conhecer a plataforma, clique em **Carregar dados de demonstração**: são criadas 3 unidades, 2 modalidades, avaliadores, competidores e resultados de 3 provas em datas diferentes. Todos os itens de exemplo estão marcados com “(exemplo)”. Os resultados de demonstração têm apenas os percentuais por critério e por WSOS; o detalhamento por aspecto aparece só para CIS realmente enviadas.
+3. Fluxo completo com dados próprios:
+   1. **Coordenador** → Modalidades: cadastre as modalidades. Escolas: cadastre as unidades.
+   2. **Interlocutor** → Modalidades da unidade: adicione as modalidades oferecidas. Avaliadores: cadastre e vincule os avaliadores.
+   3. **Avaliador** → Competidores: cadastre os competidores. Provas: cadastre as provas e envie a CIS (selecione o competidor e a prova e arraste o arquivo `.xlsx`).
+   4. Os resultados aparecem no desempenho do competidor e nos painéis do Interlocutor e do Coordenador.
+4. Use **Imprimir / salvar PDF** no desempenho do competidor ou na comparação. A impressão sai sempre no tema claro e inclui todas as subabas.
 
-### O que o dashboard mostra
+## Temas
 
-- Nota obtida / nota máxima, percentual de aproveitamento, pontos perdidos, aspectos zerados e com nota máxima.
-- Gráficos de aproveitamento (%) por critério, subcritério, seção WSOS e Medição × Julgamento.
-- Os 10 aspectos com mais pontos perdidos, com os itens detalhados de cada um.
-- Listas de aspectos zerados e com nota máxima.
-- Tabela completa com busca, filtros (critério, subcritério, tipo e WSOS) e ordenação por coluna.
-- **O que precisa melhorar**: subcritérios e seções WSOS com menor aproveitamento, aspectos prioritários com os itens para revisar e pontos fortes (subcritérios acima de 85%). O texto é montado por regras fixas, sem serviços externos.
+- **Azul e branco** (padrão): fundo branco, superfícies em cinza-azulado claro e o azul institucional `#003764`.
+- **Azul e preto**: fundo quase preto, superfícies em cinza muito escuro e o mesmo azul em tom mais claro.
+
+O botão de tema fica na barra superior. A escolha vale só durante a sessão.
 
 ## Estrutura esperada da planilha
 
@@ -44,9 +59,10 @@ O treinador arrasta ou seleciona o arquivo Excel (`.xlsx`) e o site mostra o apr
 | Nota máxima (Max Mark) | Coluna K |
 | Nota obtida (Total Mark) | Coluna M |
 
-- Aspectos `J` são seguidos pelas linhas da escala de 0 a 3 (nota na coluna F e descrição na G). O dashboard mostra o nível mais próximo da nota obtida (nota obtida ÷ nota máxima × 3, arredondado).
+- Aspectos `J` são seguidos pelas linhas da escala de 0 a 3 (nota na coluna F e descrição na G). O desempenho mostra o nível mais próximo da nota obtida (nota obtida ÷ nota máxima × 3, arredondado).
 - Números com vírgula ou ponto são aceitos.
-- Célula vazia na coluna M significa **nota não lançada**, o que é diferente de zero. Aspectos sem nota não entram no cálculo do aproveitamento e o dashboard avisa quantos são.
+- Célula vazia na coluna M significa **nota não lançada**, o que é diferente de zero. Aspectos sem nota não entram no cálculo do aproveitamento, e a página avisa quantos são.
+- Fórmulas de total na coluna M (como `=SUM(L111:L163)`) são ignoradas.
 
 ### Mensagens de validação
 
@@ -60,12 +76,18 @@ O site avisa quando:
 ## Estrutura do projeto
 
 ```
-index.html          página principal
-css/style.css       estilos (tela, tablet e impressão)
-js/parser.js        leitura da CIS
-js/dashboard.js     indicadores, gráficos, tabelas e textos
-js/app.js           carregamento dos arquivos, abas e sessão
-vendor/             SheetJS (xlsx.full.min.js) e Chart.js (chart.umd.min.js)
+index.html               página principal (barra superior, menu lateral e área de conteúdo)
+css/style.css            estilos, temas claro e escuro, tablet e impressão
+img/                     logo
+js/parser.js             leitura da CIS
+js/dashboard.js          indicadores, gráficos, tabelas e textos reaproveitados pelas páginas
+js/store.js              dados da sessão (somente em memória) e dados de demonstração
+js/router.js             rotas por hash (#/perfil/pagina), menu e barra superior
+js/views/entrada.js      tela de escolha de perfil
+js/views/coordenador.js  páginas do Coordenador
+js/views/interlocutor.js páginas do Interlocutor
+js/views/avaliador.js    páginas do Avaliador
+vendor/                  SheetJS (xlsx.full.min.js) e Chart.js (chart.umd.min.js)
 ```
 
 As bibliotecas ficam na pasta `vendor/` para o site funcionar sem depender de CDN.
@@ -80,11 +102,7 @@ npx serve .
 
 ## Publicar no GitHub Pages
 
-1. Envie os arquivos para o repositório (branch `main`):
-   ```
-   git remote add origin https://github.com/maybecher/desempenho_WS.git
-   git push -u origin main
-   ```
+1. Envie os arquivos para o branch `main` do repositório.
 2. No GitHub, abra o repositório e vá em **Settings > Pages**.
 3. Em **Build and deployment > Source**, escolha **Deploy from a branch**.
 4. Em **Branch**, selecione **main** e a pasta **/ (root)** e clique em **Save**.
