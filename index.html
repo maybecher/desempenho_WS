@@ -3,68 +3,43 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="Dashboard de desempenho de competidores a partir da planilha de correção CIS (padrão WorldSkills). Processamento local, direto no navegador.">
-  <meta name="color-scheme" content="light dark">
+  <meta name="description" content="Acompanhamento do desempenho de competidores a partir das planilhas de correção CIS (padrão WorldSkills). Processamento local, direto no navegador.">
   <title>Desempenho WS</title>
-  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%231d4f91'/%3E%3Crect x='7' y='17' width='4' height='8' rx='1' fill='%23fff'/%3E%3Crect x='14' y='11' width='4' height='14' rx='1' fill='%23fff'/%3E%3Crect x='21' y='7' width='4' height='18' rx='1' fill='%23fff'/%3E%3C/svg%3E">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23003764'/%3E%3Crect x='7' y='17' width='4' height='8' rx='1' fill='%23fff'/%3E%3Crect x='14' y='11' width='4' height='14' rx='1' fill='%23fff'/%3E%3Crect x='21' y='7' width='4' height='18' rx='1' fill='%23fff'/%3E%3C/svg%3E">
   <link rel="stylesheet" href="css/style.css">
 </head>
 <body>
+  <a class="skip-link" href="#main">Pular para o conteúdo</a>
+
   <header class="topbar">
-    <div class="topbar-inner">
-      <a class="brand" href="./" title="Recarregar e limpar a sessão">
-        <svg class="brand-mark" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="7"/><rect x="7" y="17" width="4" height="8" rx="1" fill="#fff"/><rect x="14" y="11" width="4" height="14" rx="1" fill="#fff"/><rect x="21" y="7" width="4" height="18" rx="1" fill="#fff"/></svg>
-        <span>Desempenho WS</span>
-      </a>
-      <nav class="tabs" id="tabs" role="tablist" aria-label="Competidores carregados"></nav>
-      <button type="button" class="btn btn-primary btn-add" id="add-file">+ Adicionar CIS</button>
+    <button type="button" class="icon-btn menu-toggle" id="menu-toggle" aria-controls="sidebar" aria-expanded="false" aria-label="Abrir menu" hidden>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+    </button>
+    <a class="brand" href="#/" aria-label="Desempenho WS — tela de perfis">
+      <span class="brand-logo"><img src="img/logo-worldskills.png" alt="" width="66" height="40"></span>
+      <span class="brand-name">Desempenho WS</span>
+    </a>
+    <div class="topbar-right">
+      <span class="profile-chip" id="profile-chip" hidden>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 12a4 4 0 100-8 4 4 0 000 8zM5 20c0-3.5 3-6 7-6s7 2.5 7 6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+        <span id="profile-name"></span>
+      </span>
+      <button type="button" class="btn btn-ghost btn-compact" id="switch-profile" hidden>Trocar perfil</button>
+      <button type="button" class="btn btn-ghost btn-compact" id="theme-toggle" aria-pressed="false">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8 8 0 019.5 4 8 8 0 1020 14.5z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>
+        <span id="theme-label">Tema escuro</span>
+      </button>
     </div>
   </header>
 
-  <main class="container">
-    <section class="view" id="home" aria-labelledby="home-title">
-      <div class="hero">
-        <h1 id="home-title">Desempenho do competidor a partir da CIS</h1>
-        <p class="lead">Carregue a planilha de correção (CIS, padrão WorldSkills) em Excel e veja na hora o aproveitamento por critério, subcritério e seção WSOS, os pontos perdidos e o que precisa melhorar.</p>
-      </div>
-
-      <div class="dropzone" id="dropzone" tabindex="0" role="button" aria-describedby="drop-help">
-        <svg class="drop-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 16V4m0 0l-4 4m4-4l4 4M4 16v3a1 1 0 001 1h14a1 1 0 001-1v-3" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
-        <p class="drop-title">Arraste o arquivo .xlsx aqui</p>
-        <p class="drop-or">ou</p>
-        <label class="btn btn-primary" for="file-input">Selecionar arquivo</label>
-        <input type="file" id="file-input" accept=".xlsx,.xlsm,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" multiple class="visually-hidden">
-        <p class="muted small" id="drop-help">É lida apenas a aba “CIS Marking Scheme Import”. Você pode carregar vários arquivos para comparar competidores.</p>
-      </div>
-
-      <div id="messages" class="messages" aria-live="polite"></div>
-
-      <div class="privacy">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l7 3v5c0 4.5-3 8.3-7 10-4-1.7-7-5.5-7-10V6l7-3z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M9 12l2 2 4-4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
-        <div>
-          <h2>Seus dados ficam no seu computador</h2>
-          <p>Todo o processamento acontece no seu navegador. O arquivo <strong>não é enviado</strong> para nenhum servidor, <strong>não é alterado</strong> e <strong>nada fica salvo</strong>. Ao recarregar ou fechar a página, tudo é apagado.</p>
-        </div>
-      </div>
-
-      <div class="loaded" id="loaded-list" hidden></div>
-
-      <details class="howto">
-        <summary>Como a planilha é lida</summary>
-        <ul>
-          <li><strong>Seções WSOS:</strong> linhas com número de 1 a 7 na coluna A (primeiras 15 linhas), nome na coluna B e peso na coluna I.</li>
-          <li><strong>Critérios:</strong> uma letra na coluna A (A, B, C…) e o nome na coluna B.</li>
-          <li><strong>Subcritérios:</strong> código como A1, B2 na coluna A e o nome na coluna B.</li>
-          <li><strong>Aspectos:</strong> “M” (medição) ou “J” (julgamento) na coluna D; descrição na E, itens na G, seção WSOS na I, nota máxima na K e nota obtida na M.</li>
-          <li>Célula vazia na coluna M significa nota não lançada (diferente de zero).</li>
-        </ul>
-      </details>
-    </section>
-
-    <div id="panels"></div>
-
-    <section class="view dashboard" id="compare" hidden aria-label="Comparação entre competidores"></section>
-  </main>
+  <div class="layout">
+    <aside class="sidebar" id="sidebar" hidden>
+      <nav id="nav" aria-label="Menu do perfil"></nav>
+      <p class="sidebar-note">Versão de demonstração: sem login e sem dados salvos.</p>
+    </aside>
+    <div class="scrim" id="scrim" aria-hidden="true"></div>
+    <main class="main" id="main" tabindex="-1"></main>
+  </div>
 
   <footer class="footer">
     <p>Desempenho WS · processamento local no navegador · nenhum dado é armazenado</p>
@@ -74,6 +49,12 @@
   <script src="vendor/chart.umd.min.js"></script>
   <script src="js/parser.js"></script>
   <script src="js/dashboard.js"></script>
-  <script src="js/app.js"></script>
+  <script src="js/store.js"></script>
+  <script src="js/router.js"></script>
+  <script src="js/views/entrada.js"></script>
+  <script src="js/views/coordenador.js"></script>
+  <script src="js/views/interlocutor.js"></script>
+  <script src="js/views/avaliador.js"></script>
+  <script>Router.start();</script>
 </body>
 </html>
