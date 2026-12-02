@@ -2,7 +2,17 @@
 
 Plataforma web para acompanhar o **desempenho de competidores** a partir das planilhas de correção de prova **CIS** (padrão WorldSkills), organizada por perfis: Coordenador, Interlocutor e Avaliador.
 
-> **Versão de demonstração:** sem login e sem dados salvos. Qualquer pessoa escolhe um perfil na tela de entrada.
+> **Versão de teste.** Esta é apenas uma versão de teste da plataforma: não há login e nada fica salvo. O próximo passo é evoluir esta plataforma.
+
+## Dados iniciais
+
+Ao abrir o site, a sessão já começa com:
+
+- a unidade **SENAI Roberto Simonsen**;
+- as modalidades **08 Desenvolvimento de Aplicativos Móveis** e **17 Desenvolvimento Web**, oferecidas pela unidade;
+- a avaliadora **Caroline Falcão**, vinculada às duas modalidades.
+
+Não há competidores, provas nem avaliações cadastrados: a primeira avaliação é criada por quem usa a plataforma.
 
 ## Privacidade
 
@@ -27,12 +37,12 @@ O botão **Trocar perfil**, na barra superior, volta à tela de entrada sem apag
 ## Como usar
 
 1. Abra o site.
-2. Para conhecer a plataforma, clique em **Carregar dados de demonstração**: são criadas 3 unidades, 2 modalidades, avaliadores, competidores e resultados de 3 provas em datas diferentes. Todos os itens de exemplo estão marcados com “(exemplo)”. Os resultados de demonstração têm apenas os percentuais por critério e por WSOS; o detalhamento por aspecto aparece só para CIS realmente enviadas.
-3. Fluxo completo com dados próprios:
-   1. **Coordenador** → Modalidades: cadastre as modalidades. Escolas: cadastre as unidades.
-   2. **Interlocutor** → Modalidades da unidade: adicione as modalidades oferecidas. Avaliadores: cadastre e vincule os avaliadores.
-   3. **Avaliador** → Competidores: cadastre os competidores. Provas: cadastre as provas e envie a CIS (selecione o competidor e a prova e arraste o arquivo `.xlsx`).
-   4. Os resultados aparecem no desempenho do competidor e nos painéis do Interlocutor e do Coordenador.
+2. Para criar a primeira avaliação:
+   1. Escolha **Avaliador** e selecione **Caroline Falcão**.
+   2. Em **Competidores**, cadastre o competidor.
+   3. Em **Provas**, cadastre a prova (nome, módulo e data) e envie a CIS: selecione o competidor e a prova e arraste o arquivo `.xlsx`.
+   4. O resultado aparece no desempenho do competidor e nos painéis do Interlocutor e do Coordenador.
+3. Para cadastrar outras unidades, modalidades ou avaliadores, use os perfis **Coordenador** (Escolas e Modalidades) e **Interlocutor** (Modalidades da unidade e Avaliadores).
 4. Use **Imprimir / salvar PDF** no desempenho do competidor ou na comparação. A impressão sai sempre no tema claro e inclui todas as subabas.
 
 ## Temas
@@ -81,7 +91,7 @@ css/style.css            estilos, temas claro e escuro, tablet e impressão
 img/                     logo
 js/parser.js             leitura da CIS
 js/dashboard.js          indicadores, gráficos, tabelas e textos reaproveitados pelas páginas
-js/store.js              dados da sessão (somente em memória) e dados de demonstração
+js/store.js              dados da sessão (somente em memória) e dados iniciais
 js/router.js             rotas por hash (#/perfil/pagina), menu e barra superior
 js/views/entrada.js      tela de escolha de perfil
 js/views/coordenador.js  páginas do Coordenador
